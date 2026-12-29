@@ -203,7 +203,7 @@ export function ShareCardModal({
     // Footer
     ctx.fillStyle = "#9A948C";
     ctx.font = "500 22px monospace";
-    ctx.fillText("STYLED WITH KLOZT.APP", 72, 1850);
+    ctx.fillText("STYLED WITH KLOZT.ONLINE", 72, 1850);
     ctx.fillText(
       new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }).toUpperCase(),
       W - 280,

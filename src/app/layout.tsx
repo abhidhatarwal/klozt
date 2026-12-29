@@ -23,9 +23,19 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.klozt.online"),
   title: "Klozt — Digital Wardrobe & AI Stylist",
   description:
     "Snap your clothes, build your digital capsule, and get weather-aware AI outfit suggestions.",
+  openGraph: {
+    title: "Klozt — Digital Wardrobe & AI Stylist",
+    description:
+      "Snap your clothes, build your digital capsule, and get weather-aware AI outfit suggestions.",
+    url: "https://klozt.online",
+    siteName: "Klozt",
+    images: [{ url: "/items/cream-tee.jpg", width: 1024, height: 1024 }],
+    type: "website",
+  },
   appleWebApp: {
     capable: true,
     title: "Klozt",
