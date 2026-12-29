@@ -146,14 +146,14 @@ function StylistInner() {
   const handleFeedback = (o: SuggestedOutfit, sentiment: "up" | "down") => {
     recordFeedback({ itemIds: o.itemIds, sentiment });
     showToast(
-      sentiment === "up" ? "Noted — stylist learned your taste!" : "Got it — showing fewer like this",
+      sentiment === "up" ? "Noted. Stylist learned your taste!" : "Got it. Showing fewer like this",
       sentiment === "up" ? "volt" : "dark"
     );
   };
 
   return (
-    <PageTransition className="space-y-7">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <PageTransition className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[var(--cobalt)]" />
@@ -207,7 +207,7 @@ function StylistInner() {
       </div>
 
       {/* Controls */}
-      <div className="rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 sm:p-6 space-y-4">
+      <div className="rounded-[26px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 space-y-3">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
           {OCCASIONS.map((o) => {
             const active = occasion === o.value;
@@ -276,7 +276,7 @@ function StylistInner() {
 
         {mustIncludeItem && (
           <div className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[var(--bg-studio)] border border-[var(--line-strong)]">
-            <img src={mustIncludeItem.imageUrl} alt={mustIncludeItem.name} className="w-7 h-7 rounded-full object-cover" />
+            <img src={mustIncludeItem.imageUrl} alt={mustIncludeItem.name} className="w-7 h-7 rounded-full object-contain bg-[#F4F2EE] p-0.5" />
             <span className="text-[12px] font-medium">Locked: {mustIncludeItem.name}</span>
             <button
               type="button"
@@ -299,7 +299,7 @@ function StylistInner() {
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             placeholder='Ask stylist: "rainy day coffee run" or "all black minimal"'
-            className="flex-1 h-11 px-4 rounded-full bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)]"
+            className="flex-1 min-w-0 h-11 px-4 rounded-full bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)]"
           />
           <button
             type="submit"
@@ -311,7 +311,7 @@ function StylistInner() {
         </form>
 
         {/* Quick Multi-Turn Refinement Chips */}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 snap-x">
           {QUICK_REFINES.map((chip) => (
             <button
               key={chip}
@@ -320,7 +320,7 @@ function StylistInner() {
                 setPrompt(chip);
                 void generate(undefined, chip);
               }}
-              className="px-3 py-1 rounded-full border border-[var(--line)] text-[11px] text-[var(--ink-muted)] hover:border-[var(--ink)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+              className="px-3 py-1 rounded-full border border-[var(--line)] text-[11px] text-[var(--ink-muted)] hover:border-[var(--ink)] hover:text-[var(--ink)] whitespace-nowrap snap-start shrink-0 cursor-pointer transition-colors"
             >
               {chip}
             </button>

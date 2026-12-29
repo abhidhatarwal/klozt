@@ -237,7 +237,7 @@ export function ShareCardModal({
       const blob = await res.blob();
       const file = new File([blob], "klozt-fit.png", { type: "image/png" });
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: `${title} — Klozt` });
+        await navigator.share({ files: [file], title: `${title} | Klozt` });
         return;
       }
     } catch {

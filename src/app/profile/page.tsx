@@ -188,7 +188,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <PageTransition className="space-y-5 max-w-2xl mx-auto">
+    <PageTransition className="space-y-4 max-w-2xl mx-auto">
       {/* Page Title */}
       <div className="flex items-end justify-between gap-4">
         <h1 className="font-display text-[34px] sm:text-[42px] font-semibold tracking-[-0.04em] leading-none">
@@ -218,14 +218,14 @@ export default function ProfilePage() {
       {/* Hero Identity Card */}
       <form
         onSubmit={handleSave}
-        className="rounded-[30px] bg-[var(--bg-surface)] border border-[var(--line)] p-5 sm:p-6 space-y-5"
+        className="rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 sm:p-5 space-y-4"
       >
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-[var(--volt)] text-[#111110] flex items-center justify-center font-display text-[28px] font-bold shrink-0">
+        <div className="flex items-center gap-3.5">
+          <div className="w-14 h-14 rounded-full bg-[var(--volt)] text-[#111110] flex items-center justify-center font-display text-[24px] font-bold shrink-0">
             {initial}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="font-display text-[22px] font-semibold truncate">
+            <p className="font-display text-[20px] font-semibold truncate">
               {profile.name ? profile.name.trim().split(/\s+/)[0] : "Your Closet"}
             </p>
             <p className="font-mono text-[11px] text-[var(--ink-muted)] truncate">
@@ -233,10 +233,17 @@ export default function ProfilePage() {
               {user?.email ? ` · ${user.email}` : ""}
             </p>
           </div>
+          <button
+            type="submit"
+            className="h-10 px-4 sm:px-5 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Check className="w-4 h-4 text-[var(--volt)]" strokeWidth={2.5} />
+            Save
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="space-y-1.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
             <label className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
               First Name
             </label>
@@ -244,40 +251,40 @@ export default function ProfilePage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
-              className="w-full h-11 px-4 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)]"
+              className="w-full min-w-0 h-11 px-4 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)]"
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
               @Username
             </label>
-            <div className="flex items-center h-11 px-3.5 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] focus-within:border-[var(--ink)]">
-              <span className="text-[var(--ink-subtle)] font-mono text-[13px] mr-1">@</span>
+            <div className="flex items-center h-11 px-3.5 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] focus-within:border-[var(--ink)] min-w-0">
+              <span className="text-[var(--ink-subtle)] font-mono text-[13px] mr-1 shrink-0">@</span>
               <input
                 value={username}
                 onChange={(e) => setUsername(sanitizeUsername(e.target.value))}
                 placeholder="yourhandle"
-                className="w-full bg-transparent text-[14px] focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-[14px] focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="sm:col-span-2 space-y-1">
             <label className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
               City
             </label>
-            <div className="flex gap-2">
+            <div className="flex gap-2 min-w-0">
               <input
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="Mumbai, London..."
-                className="flex-1 h-11 px-4 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)]"
+                className="flex-1 min-w-0 h-11 px-4 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)]"
               />
               <button
                 type="button"
                 onClick={() => refreshWeather(city)}
-                className="w-11 h-11 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] flex items-center justify-center cursor-pointer"
+                className="w-11 h-11 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] flex items-center justify-center cursor-pointer shrink-0"
                 aria-label="Refresh temperature"
               >
                 <RefreshCw className="w-4 h-4" />
@@ -290,18 +297,10 @@ export default function ProfilePage() {
             )}
           </div>
         </div>
-
-        <button
-          type="submit"
-          className="h-11 px-6 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer"
-        >
-          <Check className="w-4 h-4 text-[var(--volt)]" strokeWidth={2.5} />
-          Save
-        </button>
       </form>
 
       {/* Horizontal Scrollable Style Selectors */}
-      <div className="rounded-[30px] bg-[var(--bg-surface)] border border-[var(--line)] p-5 sm:p-6 space-y-6">
+      <div className="rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 sm:p-5 space-y-4">
         {/* Multi-select Aesthetic Vibes Bar */}
         <div className="space-y-2.5">
           <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] px-1">
@@ -402,7 +401,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Custom Collections */}
-      <div className="rounded-[30px] bg-[var(--bg-surface)] border border-[var(--line)] p-5 sm:p-6 space-y-4">
+      <div className="rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 sm:p-5 space-y-3">
         <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--ink-muted)] px-1">
           Collections
         </p>
@@ -410,18 +409,18 @@ export default function ProfilePage() {
           {collections.map((col) => (
             <span
               key={col}
-              className="px-3.5 py-2 rounded-full bg-[var(--bg-studio)] text-[12px] font-medium whitespace-nowrap snap-start shrink-0"
+              className="px-3.5 py-1.5 rounded-full bg-[var(--bg-studio)] text-[12px] font-medium whitespace-nowrap snap-start shrink-0"
             >
               {col}
             </span>
           ))}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 min-w-0">
           <input
             value={newCollection}
             onChange={(e) => setNewCollection(e.target.value)}
             placeholder="New collection (e.g. Gym, Trips)"
-            className="flex-1 h-10 px-4 rounded-full bg-[var(--bg-studio)] text-[13px] focus:outline-none"
+            className="flex-1 min-w-0 h-10 px-4 rounded-full bg-[var(--bg-studio)] text-[13px] focus:outline-none"
           />
           <button
             type="button"

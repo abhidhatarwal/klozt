@@ -24,7 +24,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.klozt.online"),
-  title: "Klozt — Digital Wardrobe & AI Stylist",
+  title: "Klozt | Digital Wardrobe & AI Stylist",
   description:
     "Snap your clothes, build your digital capsule, and get weather-aware AI outfit suggestions.",
   icons: {
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     apple: "/icon.svg",
   },
   openGraph: {
-    title: "Klozt — Digital Wardrobe & AI Stylist",
+    title: "Klozt | Digital Wardrobe & AI Stylist",
     description:
       "Snap your clothes, build your digital capsule, and get weather-aware AI outfit suggestions.",
     url: "https://www.klozt.online",

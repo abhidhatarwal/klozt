@@ -67,12 +67,12 @@ export function SwipeDeck({
   };
 
   return (
-    <div className="max-w-md mx-auto space-y-5">
-      <div className="relative h-[500px] sm:h-[540px]">
+    <div className="max-w-md mx-auto space-y-3.5">
+      <div className="relative h-[420px] sm:h-[460px]">
         {/* Back preview card */}
         {next && (
-          <div className="absolute inset-0 scale-[0.95] translate-y-3 opacity-60 rounded-[32px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 pointer-events-none">
-            <OutfitCollage items={resolveItems(next)} className="h-[340px]" />
+          <div className="absolute inset-0 scale-[0.95] translate-y-3 opacity-60 rounded-[30px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 pointer-events-none">
+            <OutfitCollage items={resolveItems(next)} className="h-[260px]" />
           </div>
         )}
 
@@ -103,7 +103,7 @@ export function SwipeDeck({
             SKIP
           </motion.span>
 
-          <OutfitCollage items={resolveItems(current)} className="h-[310px] sm:h-[340px]" />
+          <OutfitCollage items={resolveItems(current)} className="h-[260px] sm:h-[290px]" />
 
           <div className="px-1 space-y-1.5">
             <div className="flex items-center justify-between">

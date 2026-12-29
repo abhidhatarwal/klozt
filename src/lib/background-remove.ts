@@ -7,7 +7,7 @@
  *    to cleanly separate shirts, trousers, jackets, shoes & bags from real rooms/beds.
  * 2. Tightly crops around the garment's alpha bounding box.
  * 3. Centers & scales into a 900x900 transparent studio canvas with 10% padding
- *    and a subtle soft floating shadow — crisp in BOTH light & dark mode.
+ *    and a subtle soft floating shadow, crisp in BOTH light & dark mode.
  */
 
 export interface CutoutOptions {
@@ -36,7 +36,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 
 /**
  * Pre-downscales very large phone photos (e.g. 4000x3000) to max 1024px
- * before running neural segmentation — dramatically faster on mobile.
+ * before running neural segmentation (dramatically faster on mobile).
  */
 async function prepareInputBlob(src: File | string): Promise<Blob> {
   const dataUrl =

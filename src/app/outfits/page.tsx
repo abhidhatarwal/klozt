@@ -173,8 +173,8 @@ export default function OutfitsPage() {
   const backdropCls = BACKDROPS.find((b) => b.key === backdrop)?.cls ?? "bg-[#F3F1EC]";
 
   return (
-    <PageTransition className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <PageTransition className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1">
             Lookbook · {outfits.length} saved
@@ -385,13 +385,13 @@ export default function OutfitsPage() {
                 <div
                   ref={canvasRef}
                   className={cn(
-                    "relative h-[380px] rounded-[24px] border border-[var(--line)] overflow-hidden select-none transition-colors",
+                    "relative h-[320px] sm:h-[350px] rounded-[24px] border border-[var(--line)] overflow-hidden select-none transition-colors",
                     backdropCls
                   )}
                 >
                   {selectedItems.length === 0 ? (
                     <div className="h-full flex items-center justify-center text-[13px] text-[#6f6a63] px-6 text-center">
-                      Pick pieces on the right — then drag & resize them freely like a magazine moodboard.
+                      Pick pieces on the right, then drag &amp; resize them freely like a moodboard.
                     </div>
                   ) : (
                     selectedItems.map((item) => {
@@ -450,7 +450,7 @@ export default function OutfitsPage() {
                   )}
                 </div>
               ) : (
-                <OutfitCollage items={selectedItems} interactive className="min-h-[380px]" />
+                <OutfitCollage items={selectedItems} interactive className="min-h-[320px] sm:min-h-[350px]" />
               )}
 
               <input
@@ -519,7 +519,7 @@ export default function OutfitsPage() {
                 })}
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[460px] overflow-y-auto pr-0.5">
                 {slotCandidates.length > 0 ? (
                   slotCandidates.map((item) => {
                     const selected = slotIds[activeSlot] === item.id;
@@ -535,7 +535,7 @@ export default function OutfitsPage() {
                             : "border-[var(--line)]"
                         )}
                       >
-                        <div className="aspect-square bg-[var(--bg-studio)] relative overflow-hidden p-2 flex items-center justify-center">
+                        <div className="aspect-square bg-[#F4F2EE] relative overflow-hidden p-2 flex items-center justify-center">
                           <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
                           {selected && (
                             <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#111110] text-[var(--volt)] flex items-center justify-center">

@@ -131,7 +131,7 @@ export default function AddItemPage() {
         setSingleForm(true);
       }
     } catch {
-      showToast("Could not analyze photo — try again.");
+      showToast("Could not analyze photo. Try again.");
     } finally {
       setScanning(false);
     }
@@ -163,9 +163,9 @@ export default function AddItemPage() {
         );
         showToast(`Generated studio photo for ${draft.name}!`, "volt");
       } else if (fl.reason === "quota_exceeded") {
-        showToast("Daily free studio photo limit reached — try again tomorrow.");
+        showToast("Daily free studio photo limit reached. Try again tomorrow.");
       } else {
-        showToast("Could not generate studio photo yet — try again.");
+        showToast("Could not generate studio photo yet. Try again.");
       }
     } finally {
       setCleaningId(null);
@@ -263,7 +263,7 @@ export default function AddItemPage() {
       setMode("extract");
       showToast("Imported product details!", "volt");
     } catch {
-      showToast("Import failed — try uploading a photo");
+      showToast("Import failed. Try uploading a photo");
     } finally {
       setImportingUrl(false);
     }
@@ -299,7 +299,7 @@ export default function AddItemPage() {
   };
 
   return (
-    <PageTransition className="space-y-6 max-w-5xl mx-auto">
+    <PageTransition className="space-y-4 max-w-5xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/wardrobe"
@@ -341,8 +341,8 @@ export default function AddItemPage() {
         <h1 className="font-display text-[32px] sm:text-[40px] font-semibold tracking-[-0.04em] leading-none">
           Add Clothes<span className="text-[var(--cobalt)]">.</span>
         </h1>
-        <p className="text-[14px] text-[var(--ink-muted)] mt-2">
-          Upload any outfit or mirror photo — Klozt automatically picks out every separate piece (blazer, shirt, pants, shoes) and saves each one individually.
+        <p className="text-[13px] sm:text-[14px] text-[var(--ink-muted)] mt-1.5">
+          Upload any outfit or mirror photo. Klozt picks out every separate piece (blazer, shirt, pants, shoes) and saves each one individually.
         </p>
       </div>
 
@@ -603,7 +603,7 @@ export default function AddItemPage() {
                 </div>
               </div>
             ) : (
-              <div className="p-8 sm:p-10 text-center space-y-5">
+              <div className="p-6 sm:p-8 text-center space-y-4">
                 <div className="w-16 h-16 mx-auto rounded-full bg-[var(--volt)] flex items-center justify-center">
                   <Sparkles className="w-7 h-7 text-[#111110]" />
                 </div>
@@ -653,7 +653,7 @@ export default function AddItemPage() {
                     </h2>
                     <p className="text-[12px] text-[var(--ink-muted)]">
                       {quotaBlocked
-                        ? "Each piece was detected — tap Retry Studio once your free image limit resets."
+                        ? "Each piece was detected. Tap Retry Studio once your free image limit resets."
                         : "Only the newly generated studio photos are saved to your closet."}
                     </p>
                   </div>
@@ -691,7 +691,7 @@ export default function AddItemPage() {
                           : "border-[var(--line)] opacity-55"
                       )}
                     >
-                      {/* Bright warm studio paper frame — hides raw photo when studio gen is pending */}
+                      {/* Bright warm studio paper frame (hides raw photo when studio gen is pending) */}
                       <div className="relative aspect-square rounded-[18px] bg-[#F4F2EE] p-3 flex items-center justify-center overflow-hidden">
                         {draft.studioGenerated ? (
                           <img
@@ -860,19 +860,19 @@ export default function AddItemPage() {
                 </button>
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex items-center gap-2 h-11 px-3 rounded-2xl bg-[var(--bg-studio)]">
+            <div className="grid grid-cols-2 gap-3 min-w-0">
+              <div className="flex items-center gap-2 h-11 px-3 rounded-2xl bg-[var(--bg-studio)] min-w-0">
                 <input
                   type="color"
                   value={colorHex}
                   onChange={(e) => setColorHex(e.target.value)}
-                  className="w-6 h-6 rounded-full cursor-pointer"
+                  className="w-6 h-6 rounded-full cursor-pointer shrink-0"
                 />
                 <input
                   value={primaryColor}
                   onChange={(e) => setPrimaryColor(e.target.value)}
                   placeholder="Color"
-                  className="w-full bg-transparent text-[13px] focus:outline-none"
+                  className="w-full min-w-0 bg-transparent text-[13px] focus:outline-none"
                 />
               </div>
               <input

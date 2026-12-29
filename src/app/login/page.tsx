@@ -36,10 +36,10 @@ export default function LoginPage() {
       if (mode === "magic") {
         const { error } = await supabase.auth.signInWithOtp({
           email: email.trim(),
-          options: { emailRedirectTo: `${window.location.origin}/settings` },
+          options: { emailRedirectTo: `${window.location.origin}/profile` },
         });
         if (error) showToast(error.message);
-        else showToast("Sign-in link sent — check your inbox!", "volt");
+        else showToast("Sign-in link sent. Check your inbox!", "volt");
       } else if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
           email: email.trim(),
@@ -67,8 +67,8 @@ export default function LoginPage() {
   };
 
   return (
-    <PageTransition className="max-w-md mx-auto py-8 sm:py-12">
-      <div className="relative rounded-[32px] bg-[var(--bg-surface)] border border-[var(--line)] p-6 sm:p-8 space-y-6 shadow-[0_18px_50px_rgba(17,17,16,0.06)]">
+    <PageTransition className="max-w-md mx-auto min-h-[calc(100dvh-160px)] flex items-center justify-center">
+      <div className="relative w-full rounded-[30px] bg-[var(--bg-surface)] border border-[var(--line)] p-6 sm:p-7 space-y-5 shadow-[0_18px_50px_rgba(17,17,16,0.06)]">
         {/* Close Button */}
         <button
           type="button"

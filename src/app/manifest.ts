@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Klozt — Digital Wardrobe & AI Stylist",
+    name: "Klozt | Digital Wardrobe & AI Stylist",
     short_name: "Klozt",
     description:
       "Snap your clothes, build your digital capsule, and get weather-aware AI outfit suggestions.",

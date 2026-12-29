@@ -108,7 +108,7 @@ export default function HomePage() {
   }
 
   return (
-    <PageTransition className="flex flex-col gap-4 md:h-[calc(100dvh-108px)] md:max-h-[760px]">
+    <PageTransition className="flex flex-col gap-3.5 md:h-[calc(100dvh-100px)] md:max-h-[740px]">
       {/* Compact Top Row: Date + Day + Temp + "Hi, FirstName." + Add Button */}
       <section className="flex items-end justify-between gap-3 shrink-0">
         <div className="min-w-0">
@@ -265,9 +265,9 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right: Compact Stats + Quick Tiles + Mini Rack */}
+          {/* Right: Compact Stats + Quick Tiles (no Latest Pieces section) */}
           <div className="lg:col-span-5 min-h-0 flex flex-col gap-3.5">
-            {/* 3 Minimal Stats (NO money, NO laundry) */}
+            {/* 3 Minimal Stats */}
             <div className="grid grid-cols-3 gap-2.5 shrink-0">
               {[
                 { label: "Pieces", value: activeItems.length },
@@ -289,7 +289,7 @@ export default function HomePage() {
             </div>
 
             {/* Quick 2x2 Action Tiles */}
-            <div className="grid grid-cols-2 gap-2.5 shrink-0">
+            <div className="flex-1 min-h-0 grid grid-cols-2 gap-2.5">
               {[
                 { href: "/stylist", label: "AI Stylist", sub: "Swipe & style", icon: Sparkles },
                 { href: "/outfits", label: "Moodboard", sub: "Mix & match", icon: Layers },
@@ -304,63 +304,33 @@ export default function HomePage() {
                 <Link
                   key={href}
                   href={href}
-                  className="rounded-[22px] bg-[var(--bg-surface)] border border-[var(--line)] hover:border-[var(--line-strong)] p-3.5 flex flex-col gap-2.5 transition-all group"
+                  className="rounded-[24px] bg-[var(--bg-surface)] border border-[var(--line)] hover:border-[var(--line-strong)] p-4 flex flex-col justify-between gap-3 transition-all group"
                 >
-                  <span className="w-9 h-9 rounded-2xl bg-[var(--bg-studio)] group-hover:bg-[var(--volt)] group-hover:text-[#111110] flex items-center justify-center transition-colors">
-                    <Icon className="w-4 h-4" strokeWidth={2} />
+                  <span className="w-10 h-10 rounded-2xl bg-[var(--bg-studio)] group-hover:bg-[var(--volt)] group-hover:text-[#111110] flex items-center justify-center transition-colors">
+                    <Icon className="w-4.5 h-4.5" strokeWidth={2} />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[13px] font-semibold truncate">{label}</p>
-                    <p className="text-[11px] text-[var(--ink-muted)] truncate">{sub}</p>
+                    <p className="text-[14px] font-semibold truncate">{label}</p>
+                    <p className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">{sub}</p>
                   </div>
                 </Link>
               ))}
             </div>
-
-            {/* Compact Latest Pieces Strip */}
-            <div className="flex-1 min-h-0 rounded-[24px] bg-[var(--bg-surface)] border border-[var(--line)] p-3.5 flex flex-col gap-2.5">
-              <div className="flex items-center justify-between shrink-0">
-                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                  Latest Pieces
-                </span>
-                <Link
-                  href="/wardrobe"
-                  className="text-[11px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] inline-flex items-center gap-0.5"
-                >
-                  All <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-              <div className="flex-1 min-h-[78px] grid grid-cols-4 gap-2">
-                {activeItems.slice(0, 4).map((it) => (
-                  <Link
-                    key={it.id}
-                    href={`/wardrobe/${it.id}`}
-                    className="rounded-[14px] bg-[var(--bg-studio)] overflow-hidden group border border-black/[0.04] p-1.5 flex items-center justify-center"
-                  >
-                    <img
-                      src={it.imageUrl}
-                      alt={it.name}
-                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </Link>
-                ))}
-              </div>
-            </div>
           </div>
         </section>
       ) : (
-        /* Single-Screen Clean Welcome State (0–1 pieces) */
-        <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-8 rounded-[32px] bg-[var(--bg-surface)] border border-[var(--line)] p-7 sm:p-10 flex flex-col justify-between gap-6">
+        /* Single-Screen Clean Welcome State (0 to 1 pieces, no Sign In button) */
+        <section className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+          <div className="lg:col-span-8 rounded-[30px] bg-[var(--bg-surface)] border border-[var(--line)] p-6 sm:p-10 flex flex-col justify-between gap-5">
             <div className="space-y-3 max-w-md">
-              <div className="w-14 h-14 rounded-full bg-[var(--volt)] flex items-center justify-center">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[var(--volt)] flex items-center justify-center">
                 <Shirt className="w-6 h-6 text-[#111110]" strokeWidth={2} />
               </div>
-              <h2 className="font-display text-[30px] sm:text-[38px] font-bold tracking-[-0.04em] leading-[1.04]">
+              <h2 className="font-display text-[28px] sm:text-[38px] font-bold tracking-[-0.04em] leading-[1.04]">
                 Your wardrobe starts here.
               </h2>
               <p className="text-[14px] text-[var(--ink-muted)] leading-relaxed">
-                Add photos of your clothes — Klozt tags them automatically and creates daily outfits tailored to your weather.
+                Add photos of your clothes. Klozt tags them automatically and creates daily outfits tailored to your weather.
               </p>
             </div>
 
@@ -371,12 +341,6 @@ export default function HomePage() {
               >
                 <Plus className="w-4 h-4 text-[var(--volt)]" strokeWidth={2.5} />
                 Add First Piece
-              </Link>
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-2 h-12 px-5 rounded-full bg-[var(--bg-studio)] text-[var(--ink)] text-[13px] font-medium"
-              >
-                Sign In
               </Link>
             </div>
           </div>

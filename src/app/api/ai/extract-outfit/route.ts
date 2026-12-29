@@ -39,7 +39,7 @@ function normalizeBox(raw: unknown): [number, number, number, number] | null {
 export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`extract:${clientKey(req.headers)}`, 25, 60_000);
   if (!rl.ok) {
-    return NextResponse.json({ error: "Too many requests — try again shortly." }, { status: 429 });
+    return NextResponse.json({ error: "Too many requests. Try again shortly." }, { status: 429 });
   }
 
   const body = await req.json().catch(() => ({}));
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   }
 
   const prompt = `You are a precision fashion catalog detector. Look at this photo (person wearing a layered outfit, mirror selfie, or clothing item).
-Identify EVERY distinct individual clothing item, footwear, or fashion accessory — DO NOT include the person's head/face, phone, or room background!
+Identify EVERY distinct individual clothing item, footwear, or fashion accessory. DO NOT include the person's head/face, phone, or room background!
 If it is a layered outfit (e.g., blazer over a shirt with trousers and sneakers, OR kurta over pajama with sandals), list EACH garment SEPARATELY!
 For each item, write a crisp, exact "visualDescription" (color shade, collar type, lapel/placket, button count/color, pocket style, plaid/stripe/embroidery pattern, sleeve & cuff style, fabric sheen/texture, fit, or shoe sole color/shape) so an image generator can faithfully recreate ONLY that garment as a standalone Myntra-style flat-lay product photo.
 Also provide "box_2d": [ymin, xmin, ymax, xmax] normalized 0..1000 covering ONLY that garment (never include the person's face above the collar!).

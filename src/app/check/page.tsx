@@ -75,22 +75,22 @@ export default function ShopCheckPage() {
   };
 
   return (
-    <PageTransition className="space-y-8">
+    <PageTransition className="space-y-5">
       <div>
         <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1">
-          Anti-Impulse Check & Wishlist
+          Anti-Impulse Check &amp; Wishlist
         </p>
-        <h1 className="font-display text-[32px] sm:text-[42px] font-semibold tracking-[-0.04em] leading-none">
+        <h1 className="font-display text-[32px] sm:text-[40px] font-semibold tracking-[-0.04em] leading-none">
           Should I Buy This<span className="text-[var(--cobalt)]">?</span>
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Candidate Input */}
-        <div className="lg:col-span-5 rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-5 space-y-4">
+        <div className="lg:col-span-5 rounded-[26px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 sm:p-5 space-y-3.5">
           <div
             onClick={() => fileRef.current?.click()}
-            className="aspect-square max-h-[260px] w-full rounded-[22px] bg-[var(--bg-studio)] border-2 border-dashed border-[var(--line-strong)] hover:border-[var(--ink)] flex flex-col items-center justify-center overflow-hidden cursor-pointer"
+            className="aspect-square max-h-[210px] w-full rounded-[20px] bg-[var(--bg-studio)] border-2 border-dashed border-[var(--line-strong)] hover:border-[var(--ink)] flex flex-col items-center justify-center overflow-hidden cursor-pointer"
           >
             {imageUrl ? (
               <img src={imageUrl} alt="Candidate" className="w-full h-full object-cover" />
@@ -141,25 +141,25 @@ export default function ShopCheckPage() {
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="flex items-center gap-2 h-11 px-3 rounded-2xl bg-[var(--bg-studio)]">
+          <div className="grid grid-cols-2 gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 h-11 px-3 rounded-2xl bg-[var(--bg-studio)] min-w-0">
               <input
                 type="color"
                 value={colorHex}
                 onChange={(e) => setColorHex(e.target.value)}
-                className="w-6 h-6 rounded-full cursor-pointer"
+                className="w-6 h-6 rounded-full cursor-pointer shrink-0"
               />
               <input
                 value={primaryColor}
                 onChange={(e) => setPrimaryColor(e.target.value)}
-                className="w-full bg-transparent text-[12px] focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-[12px] focus:outline-none"
               />
             </div>
             <input
               value={brand}
               onChange={(e) => setBrand(e.target.value)}
               placeholder="Brand (optional)"
-              className="h-11 px-3 rounded-2xl bg-[var(--bg-studio)] text-[12px]"
+              className="h-11 min-w-0 px-3 rounded-2xl bg-[var(--bg-studio)] text-[12px]"
             />
           </div>
 
@@ -302,7 +302,7 @@ export default function ShopCheckPage() {
                     }}
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--cobalt)] cursor-pointer"
                   >
-                    <Plus className="w-3 h-3" /> Bought — Move to Closet
+                    <Plus className="w-3 h-3" /> Bought: Move to Closet
                   </button>
                 </div>
               </div>

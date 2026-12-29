@@ -144,8 +144,8 @@ export default function PlanPage() {
   );
 
   return (
-    <PageTransition className="space-y-7">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <PageTransition className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1">
             Schedule & Travel
@@ -516,7 +516,7 @@ export default function PlanPage() {
                               <img
                                 src={garment.imageUrl}
                                 alt={garment.name}
-                                className="w-10 h-10 rounded-xl object-cover shrink-0"
+                                className="w-10 h-10 rounded-xl object-contain bg-[#F4F2EE] p-0.5 shrink-0"
                               />
                               <div className="min-w-0">
                                 <p className={cn("text-[12px] font-medium truncate", pi.packed && "line-through")}>

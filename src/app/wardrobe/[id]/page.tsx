@@ -69,7 +69,7 @@ export default function ItemDetailPage() {
         showToast(`Split into ${drafts.length} separate pieces!`, "volt");
       }
     } catch {
-      showToast("Split failed — try again");
+      showToast("Split failed. Try again");
     } finally {
       setSplitting(false);
     }
@@ -90,9 +90,9 @@ export default function ItemDetailPage() {
         updateItem(item.id, { imageUrl: fl.imageUrl });
         showToast("Replaced with new AI studio photo!", "volt");
       } else if (fl.reason === "quota_exceeded") {
-        showToast("Free studio photo limit reached — try again shortly.");
+        showToast("Free studio photo limit reached. Try again shortly.");
       } else {
-        showToast("Could not generate studio photo right now — try again.");
+        showToast("Could not generate studio photo right now. Try again.");
       }
     } catch {
       showToast("Could not generate studio photo");

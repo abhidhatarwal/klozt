@@ -100,10 +100,10 @@ export default function WardrobePage() {
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
           <Link
             href="/wardrobe/add"
-            className="h-9 px-3.5 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[12px] font-medium inline-flex items-center gap-1.5"
+            className="h-9 px-3.5 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5 text-[var(--volt)]" strokeWidth={2.5} />
             Add
@@ -113,7 +113,7 @@ export default function WardrobePage() {
             type="button"
             onClick={() => setShowArchived((v) => !v)}
             className={cn(
-              "h-9 px-3 rounded-full border text-[12px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors",
+              "h-9 px-3 rounded-full border text-[12px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0",
               showArchived
                 ? "bg-[var(--ink)] text-[var(--bg-canvas)] border-[var(--ink)]"
                 : "bg-[var(--bg-surface)] text-[var(--ink-muted)] border-[var(--line)]"
@@ -130,7 +130,7 @@ export default function WardrobePage() {
               setSelectedIds([]);
             }}
             className={cn(
-              "h-9 px-3.5 rounded-full border text-[12px] font-medium flex items-center gap-1.5 cursor-pointer",
+              "h-9 px-3 rounded-full border text-[12px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0",
               selectMode
                 ? "bg-[var(--ink)] text-[var(--bg-canvas)] border-[var(--ink)]"
                 : "bg-[var(--bg-surface)] text-[var(--ink-muted)] border-[var(--line)]"
@@ -143,7 +143,7 @@ export default function WardrobePage() {
           <button
             type="button"
             onClick={() => setCompact((v) => !v)}
-            className="w-9 h-9 rounded-full bg-[var(--bg-surface)] border border-[var(--line)] flex items-center justify-center text-[var(--ink-muted)] cursor-pointer"
+            className="w-9 h-9 rounded-full bg-[var(--bg-surface)] border border-[var(--line)] flex items-center justify-center text-[var(--ink-muted)] cursor-pointer shrink-0"
             aria-label="Toggle grid density"
           >
             {compact ? <LayoutGrid className="w-4 h-4" /> : <Grid2x2 className="w-4 h-4" />}

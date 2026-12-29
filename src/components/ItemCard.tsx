@@ -42,7 +42,7 @@ export function ItemCard({
           : "border-[var(--line)] hover:border-[var(--line-strong)] hover:shadow-[0_14px_34px_rgba(17,17,16,0.06)]"
       )}
     >
-      {/* Studio Image Stage — crisp warm studio paper in BOTH light & dark mode so black clothes pop */}
+      {/* Studio Image Stage: crisp warm studio paper in BOTH light & dark mode so black clothes pop */}
       <div className={cn("relative w-full bg-[#F4F2EE] overflow-hidden p-2.5 flex items-center justify-center", compact ? "aspect-square p-2" : "aspect-[4/4.5]")}>
         <img
           src={item.imageUrl}

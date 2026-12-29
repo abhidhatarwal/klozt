@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
 
     if (!res.ok) {
       return NextResponse.json(
-        { error: "Store blocked automated fetch — upload a screenshot instead." },
+        { error: "Store blocked automated fetch. Upload a screenshot instead." },
         { status: 422 }
       );
     }
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
 
     if (!imageUrl && !title) {
       return NextResponse.json(
-        { error: "Could not detect product metadata — try uploading a screenshot." },
+        { error: "Could not detect product metadata. Try uploading a screenshot." },
         { status: 422 }
       );
     }
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     });
   } catch {
     return NextResponse.json(
-      { error: "Store timed out or blocked fetch — upload a screenshot instead." },
+      { error: "Store timed out or blocked fetch. Upload a screenshot instead." },
       { status: 422 }
     );
   }

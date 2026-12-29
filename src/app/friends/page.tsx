@@ -215,8 +215,8 @@ function FriendsInner() {
 
   if (!user) {
     return (
-      <PageTransition className="max-w-md mx-auto py-12">
-        <div className="rounded-[32px] bg-[var(--bg-surface)] border border-[var(--line)] p-8 text-center space-y-4">
+      <PageTransition className="max-w-md mx-auto min-h-[calc(100dvh-160px)] flex items-center justify-center">
+        <div className="w-full rounded-[30px] bg-[var(--bg-surface)] border border-[var(--line)] p-7 sm:p-8 text-center space-y-4">
           <div className="w-14 h-14 mx-auto rounded-full bg-[var(--volt)] flex items-center justify-center">
             <Users className="w-6 h-6 text-[#111110]" />
           </div>
@@ -748,7 +748,7 @@ function FriendsInner() {
                   </>
                 ) : (
                   <p className="text-[13px] text-[var(--ink-muted)] py-12 text-center">
-                    Ask a friend to share an outfit to match side-by-side — matching with a clean neutral palette below for now!
+                    Ask a friend to share an outfit to match side by side. Matching with a clean neutral palette below for now!
                   </p>
                 )}
               </div>

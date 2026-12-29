@@ -76,7 +76,7 @@ export function WrappedModal({
       kicker: "Most Worn MVP",
       headline: stats.mvp ? stats.mvp.name : "Start Logging",
       sub: stats.mvp
-        ? `Worn ${stats.mvp.wearCount} times — your absolute daily uniform.`
+        ? `Worn ${stats.mvp.wearCount} times. Your absolute daily uniform.`
         : "Log a few outfits to crown your top piece.",
       accent: stats.mvp ? (
         <img

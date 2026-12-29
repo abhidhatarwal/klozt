@@ -64,8 +64,8 @@ export default function InsightsPage() {
   }, [wearLogs]);
 
   return (
-    <PageTransition className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <PageTransition className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1">
             Style Insights
@@ -185,7 +185,7 @@ export default function InsightsPage() {
                     <img
                       src={item.imageUrl}
                       alt={item.name}
-                      className="w-11 h-11 rounded-xl object-cover bg-[var(--bg-studio)] shrink-0"
+                      className="w-11 h-11 rounded-xl object-contain bg-[#F4F2EE] p-0.5 shrink-0"
                     />
                     <div className="flex-1 min-w-0">
                       <p className="text-[13px] font-medium truncate">{item.name}</p>
@@ -245,7 +245,7 @@ export default function InsightsPage() {
                     href={`/stylist?include=${item.id}`}
                     className="flex items-center gap-3 p-2 rounded-2xl bg-[var(--bg-studio)]"
                   >
-                    <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded-xl object-cover" />
+                    <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded-xl object-contain bg-[#F4F2EE] p-0.5 shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-[12px] font-medium truncate">{item.name}</p>
                       <p className="font-mono text-[10px] text-[var(--ink-muted)]">

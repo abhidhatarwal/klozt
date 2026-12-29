@@ -107,12 +107,12 @@ export function evaluateShoppingItem(
 
   const verdict =
     duplicates.length >= 2
-      ? "Strong Duplicate — probably skip unless upgrading quality."
+      ? "Strong Duplicate: probably skip unless upgrading quality."
       : duplicates.length === 1
-        ? "Similar piece already owned — worth it only if the fit/fabric is better."
+        ? "Similar piece already owned. Worth it only if the fit/fabric is better."
         : score >= 82
-          ? "High-impact gap filler — blends effortlessly with your closet."
-          : "Works as an accent piece — style with your neutral anchors.";
+          ? "High-impact gap filler. Blends effortlessly with your closet."
+          : "Works as an accent piece. Style with your neutral anchors.";
 
   return {
     score,
@@ -135,7 +135,7 @@ const LOOK_NAMES: Record<Occasion, string[]> = {
 const TIPS: Record<Vibe, string[]> = {
   minimal: [
     "Keep accessories monochrome and tuck the front hem slightly to lengthen proportions.",
-    "Let texture carry the look — matte nylon or wool next to crisp cotton adds instant depth.",
+    "Let texture carry the look. Matte nylon or wool next to crisp cotton adds instant depth.",
   ],
   baggy: [
     "Cuff or let the hem pool slightly over chunky sneakers for that relaxed editorial drape.",
@@ -143,7 +143,7 @@ const TIPS: Record<Vibe, string[]> = {
   ],
   "quiet-luxury": [
     "Stick to tonal cohesion and brushed silver/black leather accents for an understated finish.",
-    "Skip loud graphics — clean seams and fabric weight do all the talking here.",
+    "Skip loud graphics. Clean seams and fabric weight do all the talking here.",
   ],
   street: [
     "Wear the crossbody high across the chest to lock in the silhouette.",
@@ -401,7 +401,7 @@ export function analyzeWardrobeGaps(items: WardrobeItem[]): GapInsight[] {
   if ((counts.top ?? 0) <= 3) {
     insights.push({
       title: "Add 1–2 crisp layering tops",
-      reason: `You have ${counts.top ?? 0} tops supporting ${counts.bottom ?? 0} bottoms — adding a boxy white shirt or navy knit sweater multiplies daily combos.`,
+      reason: `You have ${counts.top ?? 0} tops supporting ${counts.bottom ?? 0} bottoms. Adding a boxy white shirt or navy knit sweater multiplies daily combos.`,
       impact: "+8 outfit combos",
     });
   }

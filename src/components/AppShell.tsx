@@ -50,10 +50,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isProfile = pathname.startsWith("/profile") || pathname.startsWith("/settings");
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--ink)]">
+    <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--ink)] overflow-x-clip">
       {/* Minimal Top Header Bar */}
       <header className="sticky top-0 z-40 backdrop-blur-xl bg-[var(--bg-canvas)]/84 border-b border-[var(--line)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-14 flex items-center justify-between gap-2 min-w-0">
           <Link
             href="/"
             className="flex items-center shrink-0"
@@ -107,14 +107,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href="/profile"
               className={cn(
-                "inline-flex items-center gap-1.5 h-9 pl-2.5 pr-3.5 rounded-full border text-[13px] font-medium transition-all",
+                "inline-flex items-center gap-1.5 h-9 px-2.5 sm:pl-2.5 sm:pr-3.5 rounded-full border text-[12px] sm:text-[13px] font-medium transition-all shrink-0 whitespace-nowrap",
                 isProfile
                   ? "bg-[var(--ink)] text-[var(--bg-canvas)] border-[var(--ink)]"
                   : "bg-[var(--bg-surface)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
               )}
               aria-label="Profile"
             >
-              <User className="w-4 h-4" strokeWidth={1.9} />
+              <User className="w-4 h-4 shrink-0" strokeWidth={1.9} />
               <span>Profile</span>
             </Link>
           </div>
@@ -122,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-5 pb-24 md:pb-8">
+      <main className="flex-1 w-full min-w-0 max-w-6xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-4 pb-24 md:pb-6 overflow-x-clip">
         {children}
       </main>
 
