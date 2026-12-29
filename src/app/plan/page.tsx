@@ -419,7 +419,7 @@ export default function PlanPage() {
                   />
                 </div>
                 <div>
-                  <label className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">Fallback °C</label>
+                  <label className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">Typical °C</label>
                   <input
                     type="number"
                     value={tripTemp}

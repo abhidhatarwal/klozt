@@ -61,9 +61,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="font-display text-[22px] font-bold tracking-[-0.04em] leading-none">
               Klozt<span className="text-[var(--cobalt)]">.</span>
             </span>
-            <span className="hidden lg:inline-flex items-center rounded-full bg-[var(--bg-stone)] px-2 py-0.5 font-mono text-[10px] tracking-[0.06em] uppercase text-[var(--ink-muted)] group-hover:bg-[var(--volt)] group-hover:text-[#111110] transition-colors">
-              v2
-            </span>
           </Link>
 
           {/* Desktop Centered Nav Pills */}

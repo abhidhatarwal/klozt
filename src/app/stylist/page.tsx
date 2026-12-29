@@ -64,7 +64,6 @@ function StylistInner() {
   );
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
-  const [engine, setEngine] = useState<"ai" | "smart-local">("smart-local");
   const [results, setResults] = useState<SuggestedOutfit[]>([]);
   const [wornSig, setWornSig] = useState<string | null>(null);
   const [shareOutfit, setShareOutfit] = useState<SuggestedOutfit | null>(null);
@@ -106,7 +105,6 @@ function StylistInner() {
       if (res.ok) {
         const data = await res.json();
         setResults(data.outfits || []);
-        setEngine(data.engine === "ai" ? "ai" : "smart-local");
       }
     } finally {
       setLoading(false);
@@ -159,8 +157,7 @@ function StylistInner() {
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-[var(--cobalt)]" />
-            {engine === "ai" ? "Live AI Stylist" : "Smart Harmony Engine"} ·{" "}
-            {feedback.length} preferences learned
+            AI Stylist{feedback.length > 0 ? ` · ${feedback.length} preferences learned` : ""}
           </p>
           <h1 className="font-display text-[32px] sm:text-[42px] font-semibold tracking-[-0.04em] leading-none">
             What to wear<span className="text-[var(--cobalt)]">?</span>

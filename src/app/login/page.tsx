@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Cloud, Mail, Sparkles } from "lucide-react";
+import { Cloud, Mail, Sparkles, X } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useWardrobe } from "@/lib/store";
 import { PageTransition } from "@/components/MotionPrimitives";
@@ -16,11 +16,19 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"signin" | "signup" | "magic">("signin");
   const [busy, setBusy] = useState(false);
 
+  const handleClose = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const supabase = getSupabaseClient();
     if (!supabase) {
-      showToast("Cloud sync is not configured yet.");
+      showToast("Cloud backup is temporarily unavailable.");
       return;
     }
     setBusy(true);
@@ -31,7 +39,7 @@ export default function LoginPage() {
           options: { emailRedirectTo: `${window.location.origin}/settings` },
         });
         if (error) showToast(error.message);
-        else showToast("Magic link sent — check your inbox!", "volt");
+        else showToast("Sign-in link sent — check your inbox!", "volt");
       } else if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
           email: email.trim(),
@@ -49,7 +57,7 @@ export default function LoginPage() {
         });
         if (error) showToast(error.message);
         else {
-          showToast("Welcome back — syncing your closet!", "volt");
+          showToast("Welcome back to Klozt!", "volt");
           router.push("/");
         }
       }
@@ -59,39 +67,50 @@ export default function LoginPage() {
   };
 
   return (
-    <PageTransition className="max-w-md mx-auto py-8 space-y-6">
-      <Link
-        href="/"
-        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Klozt
-      </Link>
+    <PageTransition className="max-w-md mx-auto py-8 sm:py-12">
+      <div className="relative rounded-[32px] bg-[var(--bg-surface)] border border-[var(--line)] p-6 sm:p-8 space-y-6 shadow-[0_18px_50px_rgba(17,17,16,0.06)]">
+        {/* Close Button */}
+        <button
+          type="button"
+          onClick={handleClose}
+          aria-label="Close sign in"
+          className="absolute top-5 right-5 w-9 h-9 rounded-full bg-[var(--bg-studio)] hover:bg-[var(--bg-stone)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+        >
+          <X className="w-4 h-4" strokeWidth={2.2} />
+        </button>
 
-      <div className="rounded-[32px] bg-[var(--bg-surface)] border border-[var(--line)] p-6 sm:p-8 space-y-6 shadow-[0_18px_50px_rgba(17,17,16,0.06)]">
-        <div className="space-y-2">
+        <div className="space-y-2 pr-10">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--volt)] text-[#111110] font-mono text-[10px] font-semibold uppercase tracking-[0.08em]">
             <Cloud className="w-3 h-3" />
-            Klozt Cloud
+            Klozt Account
           </span>
           <h1 className="font-display text-[32px] font-bold tracking-[-0.04em] leading-none">
             {user ? "You're signed in." : "Sync your closet."}
           </h1>
           <p className="text-[13px] text-[var(--ink-muted)]">
             {user
-              ? `Signed in as ${user.email}. Your wardrobe syncs automatically.`
-              : "Keep every garment photo, outfit, plan, and wishlist backed up across phone & laptop."}
+              ? `Signed in as ${user.email}. Your wardrobe backs up automatically.`
+              : "Save your clothes, outfits, plans, and wishlist across your phone and laptop."}
           </p>
         </div>
 
         {user ? (
-          <Link
-            href="/wardrobe"
-            className="w-full h-12 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[14px] font-medium flex items-center justify-center gap-2"
-          >
-            <Sparkles className="w-4 h-4 text-[var(--volt)]" />
-            Open My Closet
-          </Link>
+          <div className="space-y-2.5">
+            <Link
+              href="/wardrobe"
+              className="w-full h-12 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[14px] font-medium flex items-center justify-center gap-2"
+            >
+              <Sparkles className="w-4 h-4 text-[var(--volt)]" />
+              Open My Closet
+            </Link>
+            <button
+              type="button"
+              onClick={handleClose}
+              className="w-full h-10 rounded-full text-[13px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              Go back
+            </button>
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="flex gap-1.5">
@@ -99,7 +118,7 @@ export default function LoginPage() {
                 [
                   { id: "signin", label: "Sign In" },
                   { id: "signup", label: "Sign Up" },
-                  { id: "magic", label: "Magic Link" },
+                  { id: "magic", label: "Email Link" },
                 ] as const
               ).map((m) => (
                 <button
@@ -124,7 +143,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@email.com"
-                className="w-full h-12 px-4 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[14px]"
+                className="w-full h-12 px-4 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)]"
               />
               {mode !== "magic" && (
                 <input
@@ -134,7 +153,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password (min 6 characters)"
-                  className="w-full h-12 px-4 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[14px]"
+                  className="w-full h-12 px-4 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)]"
                 />
               )}
             </div>
@@ -148,10 +167,18 @@ export default function LoginPage() {
               {busy
                 ? "Please wait..."
                 : mode === "magic"
-                  ? "Send Magic Link"
+                  ? "Send Sign-In Link"
                   : mode === "signup"
                     ? "Create Account"
                     : "Sign In"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleClose}
+              className="w-full py-2 text-[12px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              Continue without signing in
             </button>
           </form>
         )}

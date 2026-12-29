@@ -125,7 +125,7 @@ function smartHeuristicTag(
     fabric,
     seasons,
     occasions,
-    notes: "Auto-tagged by Klozt local scanner — tap any chip to refine.",
+    notes: "Auto-tagged by Klozt — tap any detail to edit.",
     engine: "smart-local",
   };
 }

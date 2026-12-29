@@ -24,19 +24,7 @@ export function CloudSyncCard() {
   const [busy, setBusy] = useState(false);
 
   if (!configured) {
-    return (
-      <div className="rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-5 sm:p-6 space-y-2">
-        <div className="flex items-center gap-2 font-display text-[19px] font-semibold">
-          <Cloud className="w-5 h-5 text-[var(--cobalt)]" />
-          Supabase Cloud Sync
-        </div>
-        <p className="text-[13px] text-[var(--ink-muted)] leading-relaxed">
-          Add <code className="font-mono text-[11px] bg-[var(--bg-studio)] px-1.5 py-0.5 rounded">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-          <code className="font-mono text-[11px] bg-[var(--bg-studio)] px-1.5 py-0.5 rounded">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> in Vercel Environment Variables, then run{" "}
-          <code className="font-mono text-[11px] bg-[var(--bg-studio)] px-1.5 py-0.5 rounded">supabase/schema.sql</code> to unlock cross-device login & backup.
-        </p>
-      </div>
-    );
+    return null;
   }
 
   const handleAuth = async (e: React.FormEvent) => {
@@ -76,7 +64,7 @@ export function CloudSyncCard() {
     setBusy(true);
     await syncNow();
     setBusy(false);
-    showToast("Synced closet to Supabase!", "volt");
+    showToast("Your closet is up to date!", "volt");
   };
 
   const handlePull = async () => {
@@ -90,7 +78,7 @@ export function CloudSyncCard() {
       return;
     }
     if (res.data) hydrateFromCloud(res.data);
-    showToast("Pulled latest closet from Supabase!", "volt");
+    showToast("Refreshed your closet from cloud!", "volt");
   };
 
   const handleSignOut = async () => {
@@ -105,10 +93,10 @@ export function CloudSyncCard() {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-display text-[19px] font-semibold">
           <Cloud className="w-5 h-5 text-[var(--cobalt)]" />
-          Supabase Cloud Sync
+          Cloud Backup
         </div>
         <span className="px-2.5 py-0.5 rounded-full bg-[var(--volt)] text-[#111110] font-mono text-[10px] font-semibold uppercase">
-          {user ? "Connected" : "Ready"}
+          {user ? "Active" : "Optional"}
         </span>
       </div>
 
@@ -120,7 +108,7 @@ export function CloudSyncCard() {
               ? " · Auto-syncing..."
               : lastSyncedAt
                 ? ` · Auto-sync on (${new Date(lastSyncedAt).toLocaleTimeString()})`
-                : ` · Auto-sync enabled (${profile.city})`}
+                : " · Auto-backup on"}
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -130,7 +118,7 @@ export function CloudSyncCard() {
               className="h-10 px-4 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <CloudUpload className="w-4 h-4 text-[var(--volt)]" />
-              {busy ? "Syncing..." : "Push Local → Cloud"}
+              {busy ? "Syncing..." : "Sync Now"}
             </button>
             <button
               type="button"
@@ -139,7 +127,7 @@ export function CloudSyncCard() {
               className="h-10 px-4 rounded-full bg-[var(--bg-studio)] text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <CloudDownload className="w-4 h-4" />
-              Check Cloud
+              Refresh
             </button>
             <button
               type="button"

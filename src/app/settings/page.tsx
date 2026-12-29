@@ -3,13 +3,11 @@
 import React, { useEffect, useState } from "react";
 import {
   Check,
-  Cloud,
   Download,
   Moon,
   Plus,
   RefreshCw,
   RotateCcw,
-  Sparkles,
   Sun,
   Trash2,
 } from "lucide-react";
@@ -25,12 +23,6 @@ import {
 import { cn } from "@/lib/utils";
 import { PageTransition } from "@/components/MotionPrimitives";
 import { CloudSyncCard } from "@/components/CloudSyncCard";
-
-interface AIStatus {
-  liveAI: boolean;
-  provider: string;
-  cloudSync: boolean;
-}
 
 export default function SettingsPage() {
   const {
@@ -51,7 +43,6 @@ export default function SettingsPage() {
   const [name, setName] = useState(profile.name);
   const [city, setCity] = useState(profile.city);
   const [newCollection, setNewCollection] = useState("");
-  const [status, setStatus] = useState<AIStatus | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const collections = profile.customCollections ?? DEFAULT_COLLECTIONS;
@@ -60,13 +51,6 @@ export default function SettingsPage() {
     setName(profile.name);
     setCity(profile.city);
   }, [profile.name, profile.city]);
-
-  useEffect(() => {
-    fetch("/api/ai/status")
-      .then((r) => r.json())
-      .then((d) => setStatus(d))
-      .catch(() => {});
-  }, []);
 
   const toggleVibe = (v: Vibe) => {
     const exists = profile.preferredVibes.includes(v);
@@ -124,38 +108,7 @@ export default function SettingsPage() {
         </h1>
       </div>
 
-      {/* System Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="rounded-[24px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-full bg-[var(--volt)] flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5 text-[#111110]" />
-          </div>
-          <div>
-            <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">AI Engine</p>
-            <p className="text-[14px] font-semibold">{status?.provider ?? "Smart Local Engine"}</p>
-            <p className="text-[11px] text-[var(--ink-subtle)]">
-              {status?.liveAI ? "Live API + rate limit active" : "Add GEMINI_API_KEY in Vercel"}
-            </p>
-          </div>
-        </div>
-
-        <div className="rounded-[24px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-full bg-[var(--bg-studio)] flex items-center justify-center shrink-0">
-            <Cloud className="w-5 h-5 text-[var(--ink)]" />
-          </div>
-          <div>
-            <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">Storage Engine</p>
-            <p className="text-[14px] font-semibold">
-              {status?.cloudSync ? "Supabase Ready" : "IndexedDB (Large Capacity)"}
-            </p>
-            <p className="text-[11px] text-[var(--ink-subtle)]">
-              Upgraded beyond 5MB localStorage limit
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Supabase Auth & Cloud Sync */}
+      {/* Cloud Backup & Sign In */}
       <CloudSyncCard />
 
       {/* Profile Form */}
@@ -382,7 +335,7 @@ export default function SettingsPage() {
             className="h-10 px-4 rounded-full bg-[var(--bg-studio)] text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            Export Full JSON
+            Export Backup
           </button>
           <button
             type="button"
@@ -390,7 +343,7 @@ export default function SettingsPage() {
             className="h-10 px-4 rounded-full bg-[var(--bg-studio)] text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
-            Re-run Setup
+            Setup Guide
           </button>
           {confirmClear ? (
             <div className="flex items-center gap-2">

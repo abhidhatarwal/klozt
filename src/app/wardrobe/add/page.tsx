@@ -365,7 +365,7 @@ export default function AddItemPage() {
             </button>
           </div>
           <p className="text-[11px] text-[var(--ink-subtle)]">
-            Pulls the official product photo, title, brand & price when the store allows OpenGraph metadata.
+            Automatically pulls the product photo, title, brand & price when supported by the store.
           </p>
         </form>
       )}
@@ -399,7 +399,7 @@ export default function AddItemPage() {
               Drop up to 20 garment photos
             </p>
             <p className="text-[12px] text-[var(--ink-muted)]">
-              Auto-compressed, stored in IndexedDB (no 5MB limit), and color-tagged automatically.
+              Klozt optimizes your photos and auto-tags colors & categories automatically.
             </p>
             <input
               id="batch-file-input"
@@ -638,7 +638,7 @@ export default function AddItemPage() {
                         : "Auto-Cut Background"}
                   </button>
                   <span className="font-mono text-[10px] text-[var(--ink-muted)]">
-                    tol {cutoutTolerance}
+                    Strength {cutoutTolerance}
                   </span>
                 </div>
                 <input
@@ -671,7 +671,7 @@ export default function AddItemPage() {
             {scanEngine && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--volt)] text-[#111110] font-mono text-[10px] font-medium uppercase">
                 <Sparkles className="w-3 h-3" />
-                {scanEngine === "ai" ? "Vision AI Tagged" : "Smart Color Tagged"}
+                {scanEngine === "ai" ? "AI Tagged" : "Color Tagged"}
               </span>
             )}
 

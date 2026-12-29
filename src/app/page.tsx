@@ -347,7 +347,7 @@ export default function HomePage() {
                 Build your digital closet.
               </h2>
               <p className="text-[14px] text-[var(--ink-muted)] leading-relaxed">
-                Snap or batch-upload your real clothes — Klozt auto-tags them with Gemini AI and drops weather-aware outfits right here every day.
+                Snap or batch-upload your clothes — Klozt auto-tags every piece and builds daily outfits tailored to your weather.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Cloud, Sparkles } from "lucide-react";
+import { ArrowRight, Cloud, Sparkles, X } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
 import { VIBES, type UserProfile, type Vibe } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -54,9 +54,18 @@ export function OnboardingModal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 12 }}
             transition={springSnappy}
-            className="w-full max-w-md rounded-[32px] bg-[var(--bg-surface)] border border-[var(--line)] p-6 sm:p-7 space-y-5 shadow-2xl"
+            className="relative w-full max-w-md rounded-[32px] bg-[var(--bg-surface)] border border-[var(--line)] p-6 sm:p-7 space-y-5 shadow-2xl"
           >
-            <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => updateProfile({ onboardingDone: true })}
+              aria-label="Close setup"
+              className="absolute top-5 right-5 w-9 h-9 rounded-full bg-[var(--bg-studio)] hover:bg-[var(--bg-stone)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" strokeWidth={2.2} />
+            </button>
+
+            <div className="space-y-2 pr-10">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--volt)] text-[#111110] font-mono text-[10px] font-semibold uppercase tracking-[0.08em]">
                 <Sparkles className="w-3 h-3" />
                 Welcome to Klozt.
