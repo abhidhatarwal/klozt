@@ -67,6 +67,8 @@ export default function AddItemPage() {
   // URL import state
   const [productUrl, setProductUrl] = useState("");
   const [importingUrl, setImportingUrl] = useState(false);
+  const [importNote, setImportNote] = useState("");
+  const [generatingSingleStudio, setGeneratingSingleStudio] = useState(false);
 
   // Single manual fallback form (used after URL import or when user wants 1 piece)
   const [singleForm, setSingleForm] = useState(false);
@@ -245,6 +247,7 @@ export default function AddItemPage() {
     e.preventDefault();
     if (!productUrl.trim()) return;
     setImportingUrl(true);
+    setImportNote("");
     try {
       const res = await fetch("/api/import-url", {
         method: "POST",
@@ -259,6 +262,22 @@ export default function AddItemPage() {
       if (data.imageUrl) setImageUrl(data.imageUrl);
       setName(data.title || "Imported Piece");
       setBrand(data.brand || "");
+      if (data.category) setCategory(data.category as Category);
+      if (data.subcategory) setSubcategory(data.subcategory);
+      if (data.primaryColor) setPrimaryColor(data.primaryColor);
+      if (data.colorHex) setColorHex(data.colorHex);
+      if (data.pattern) setPattern(data.pattern);
+      if (data.fabric) setFabric(data.fabric);
+      if (Array.isArray(data.seasons) && data.seasons.length) setSeasons(data.seasons as Season[]);
+      if (Array.isArray(data.occasions) && data.occasions.length) setOccasions(data.occasions as Occasion[]);
+      if (data.visualDescription || data.notes) setNotes(data.notes || data.visualDescription || "");
+      if (data.partialFromLink) {
+        setImportNote(
+          data.studioGenerated
+            ? "This store limited direct reading, so Klozt read the link details and created a studio preview. Double check the details or swap with a screenshot."
+            : "This store limited direct reading, so Klozt filled the details from the link. Upload a screenshot if you want an exact photo."
+        );
+      }
       setSingleForm(true);
       setMode("extract");
       showToast("Imported product details!", "volt");
@@ -266,6 +285,28 @@ export default function AddItemPage() {
       showToast("Import failed. Try uploading a photo");
     } finally {
       setImportingUrl(false);
+    }
+  };
+
+  const handleGenerateSingleStudio = async () => {
+    if (!name.trim()) return;
+    setGeneratingSingleStudio(true);
+    try {
+      const fl = await generateStudioPhotoForPiece({
+        referenceUrl: imageUrl || "data:image/jpeg;base64,",
+        name: name.trim(),
+        primaryColor: primaryColor.trim() || "Neutral",
+        subcategory: subcategory.trim() || "Garment",
+        visualDescription: notes.trim(),
+      });
+      if (fl.ok && fl.imageUrl) {
+        setImageUrl(fl.imageUrl);
+        showToast("Generated fresh studio photo!", "volt");
+      } else {
+        showToast("Could not generate studio photo right now. Try again.");
+      }
+    } finally {
+      setGeneratingSingleStudio(false);
     }
   };
 
@@ -804,17 +845,39 @@ export default function AddItemPage() {
 
       {/* Single Manual Form (after Store Link import or fallback) */}
       {mode === "extract" && singleForm && (
-        <form onSubmit={handleSubmitSingle} className="grid grid-cols-1 md:grid-cols-12 gap-6">
+        <form onSubmit={handleSubmitSingle} className="grid grid-cols-1 md:grid-cols-12 gap-5">
           <div className="md:col-span-5 space-y-3">
-            <div className="aspect-square rounded-[28px] bg-[#F4F2EE] border border-[var(--line)] p-4 flex items-center justify-center overflow-hidden">
-              {imageUrl && (
+            <div className="relative aspect-square rounded-[28px] bg-[#F4F2EE] border border-[var(--line)] p-4 flex items-center justify-center overflow-hidden">
+              {imageUrl ? (
                 <img
                   src={imageUrl}
                   alt="Garment"
                   className="w-full h-full object-contain rounded-xl"
                 />
+              ) : (
+                <div className="text-center p-4 space-y-2">
+                  <span
+                    className="w-12 h-12 mx-auto rounded-full border border-black/10 block"
+                    style={{ backgroundColor: colorHex }}
+                  />
+                  <p className="text-[12px] text-[#6f6a63]">No preview photo yet</p>
+                </div>
               )}
+              <button
+                type="button"
+                disabled={generatingSingleStudio}
+                onClick={() => void handleGenerateSingleStudio()}
+                className="absolute bottom-3 left-3 h-8 px-3 rounded-full bg-[#111110] text-[var(--volt)] text-[11px] font-medium inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-60"
+              >
+                <Sparkles className="w-3 h-3" />
+                {generatingSingleStudio ? "Generating..." : "Studio Photo"}
+              </button>
             </div>
+            {importNote && (
+              <div className="rounded-[20px] bg-[var(--amber)] border border-[#825216]/20 p-3 text-[12px] text-[var(--amber-ink)]">
+                {importNote}
+              </div>
+            )}
             {duplicates.length > 0 && (
               <div className="rounded-[20px] bg-[var(--amber)] p-3.5 flex items-start gap-2.5">
                 <AlertTriangle className="w-4 h-4 text-[var(--amber-ink)] shrink-0 mt-0.5" />

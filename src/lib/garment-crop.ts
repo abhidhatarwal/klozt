@@ -133,7 +133,16 @@ export async function generateStudioPhotoForPiece(piece: {
   imageUrl?: string;
   reason?: "quota_exceeded" | "no_key" | "failed";
 }> {
-  const refDataUrl = await ensureDataUrl(piece.referenceUrl);
+  let refDataUrl = "";
+  if (piece.referenceUrl && piece.referenceUrl.startsWith("data:image/")) {
+    refDataUrl = piece.referenceUrl;
+  } else if (piece.referenceUrl) {
+    try {
+      refDataUrl = await ensureDataUrl(piece.referenceUrl);
+    } catch {
+      refDataUrl = "";
+    }
+  }
   const res = await fetch("/api/ai/studio-flatlay", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

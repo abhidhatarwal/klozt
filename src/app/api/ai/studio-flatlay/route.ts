@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   const subcategory: string = body.subcategory || "Clothing";
   const visualDescription: string = body.visualDescription || "";
 
-  if (!imageUrl.startsWith("data:image/")) {
+  if (!imageUrl.startsWith("data:image/") && !garmentName.trim()) {
     return NextResponse.json({ ok: false, reason: "invalid_image" }, { status: 400 });
   }
 
