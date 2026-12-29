@@ -1,7 +1,8 @@
 /**
  * Google Gemini + multi-provider AI client for Klozt:
  *   1. Vision & structured outfit extraction via v1beta/interactions
- *   2. Exact-detail studio flat-lay image generation (Gemini Image -> OpenAI -> Fal.ai)
+ *   2. Exact-detail studio flat-lay image generation
+ *      (Cloudflare Workers AI free FLUX -> Gemini Image -> OpenAI -> Fal.ai)
  */
 
 interface InteractionStep {
@@ -115,8 +116,10 @@ export type StudioFlatLayResult =
  * collar, sleeves, fabric texture, embroidery, sole). ZERO person, face, hands, or room.
  *
  * Provider priority:
- *   1. Gemini native image-to-image (GEMINI_API_KEY, requires Pay-as-you-go tier)
- *   2. OpenAI gpt-image-1 image edit (OPENAI_API_KEY, if configured)
+ *   1. Cloudflare Workers AI @cf/black-forest-labs/flux-1-schnell (100% free tier, no card)
+ *   2. Gemini native image-to-image (GEMINI_API_KEY, if paid tier enabled)
+ *   3. OpenAI gpt-image-2 family edit (OPENAI_API_KEY, if credits available)
+ *   4. Hugging Face Inference Providers (HF_TOKEN, if credits available)
  */
 export async function generateStudioFlatLayImage(opts: {
   imageDataUrl: string;
@@ -136,11 +139,66 @@ Strict rules:
 - Pure solid warm off-white studio background (#F4F2EE) with soft diffused natural lighting and a subtle contact shadow.
 - ABSOLUTELY NO person, NO face, NO head, NO neck, NO skin, NO hands, NO phone, NO mirror, NO room background, NO hanger, NO watermark, NO text.`;
 
+  const flatLayTextPrompt = [
+    `Professional e-commerce studio flat-lay product photography of ONE single isolated ${opts.primaryColor} ${opts.garmentName} (${opts.subcategory}), neatly laid flat and smoothly pressed, centered cleanly with generous margin.`,
+    opts.visualDescription ? `Exact details: ${opts.visualDescription}.` : "",
+    "Pure solid warm off-white seamless studio background (#F4F2EE), soft diffused overhead daylight, subtle crisp contact shadow, high-resolution fabric weave texture, Zara and COS catalog aesthetic.",
+    "Strictly product-only: no person, no mannequin, no body, no head, no face, no neck, no hands, no hanger, no background objects, no text, no logo, no watermark.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   const hasDataImage = opts.imageDataUrl.startsWith("data:image/");
+  const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
   const geminiKey = process.env.GEMINI_API_KEY;
   let sawQuotaError = false;
 
-  // 1. Try Gemini image generation models
+  // 1. Cloudflare Workers AI FLUX.1 Schnell (10,000 free neurons/day, no card required)
+  if (cfAccountId && cfToken) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 22_000);
+      const res = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+        {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${cfToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            prompt: flatLayTextPrompt,
+            steps: 6,
+          }),
+        }
+      );
+      clearTimeout(timer);
+
+      if (res.status === 429) {
+        sawQuotaError = true;
+      } else if (res.ok) {
+        const json = (await res.json()) as {
+          success?: boolean;
+          result?: { image?: string };
+        };
+        const b64 = json?.result?.image;
+        if (json?.success !== false && typeof b64 === "string" && b64.length > 100) {
+          const mime = b64.startsWith("iVBOR") ? "image/png" : "image/jpeg";
+          return {
+            ok: true,
+            dataUrl: `data:${mime};base64,${b64}`,
+            model: "cf/flux-1-schnell",
+          };
+        }
+      }
+    } catch {
+      // Fall through to secondary providers
+    }
+  }
+
+  // 2. Try Gemini image generation models
   if (geminiKey && hasDataImage) {
     const [meta, base64Data] = opts.imageDataUrl.split(",");
     const mimeType = meta.match(/data:(.*?);base64/)?.[1] || "image/jpeg";
@@ -201,7 +259,7 @@ Strict rules:
     }
   }
 
-  // 2. OpenAI gpt-image-2 family edit endpoint (if OPENAI_API_KEY is configured)
+  // 3. OpenAI gpt-image-2 family edit endpoint (if OPENAI_API_KEY is configured)
   const openaiKey = process.env.OPENAI_API_KEY;
   if (openaiKey && hasDataImage) {
     const [meta, base64Data] = opts.imageDataUrl.split(",");
@@ -242,7 +300,7 @@ Strict rules:
     }
   }
 
-  // 3. Optional fallback: Hugging Face Inference Providers (HF_TOKEN)
+  // 4. Optional fallback: Hugging Face Inference Providers (HF_TOKEN)
   const hfToken = process.env.HF_TOKEN;
   if (hfToken) {
     try {
@@ -297,6 +355,8 @@ Strict rules:
   }
 
   if (sawQuotaError) return { ok: false, reason: "quota_exceeded" };
-  if (!geminiKey && !openaiKey && !hfToken) return { ok: false, reason: "no_key" };
+  if (!(cfAccountId && cfToken) && !geminiKey && !openaiKey && !hfToken) {
+    return { ok: false, reason: "no_key" };
+  }
   return { ok: false, reason: "failed" };
 }

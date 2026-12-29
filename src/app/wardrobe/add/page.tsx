@@ -163,7 +163,7 @@ export default function AddItemPage() {
         );
         showToast(`Generated studio photo for ${draft.name}!`, "volt");
       } else if (fl.reason === "quota_exceeded") {
-        showToast("Image generation quota is 0 on free tier — enable billing first.");
+        showToast("Daily free studio photo limit reached — try again tomorrow.");
       } else {
         showToast("Could not generate studio photo yet — try again.");
       }
@@ -653,7 +653,7 @@ export default function AddItemPage() {
                     </h2>
                     <p className="text-[12px] text-[var(--ink-muted)]">
                       {quotaBlocked
-                        ? "Each garment is analyzed — enable image generation billing to create fresh studio photos."
+                        ? "Each piece was detected — tap Retry Studio once your free image limit resets."
                         : "Only the newly generated studio photos are saved to your closet."}
                     </p>
                   </div>
@@ -669,33 +669,13 @@ export default function AddItemPage() {
                 </div>
 
                 {quotaBlocked && (
-                  <div className="rounded-[22px] bg-[var(--amber)] border border-[#825216]/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-start gap-2.5 text-[13px] text-[var(--amber-ink)]">
-                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-semibold">Studio image generation needs API credits</p>
-                        <p className="text-[12px] opacity-85">
-                          Both Gemini and OpenAI keys currently have \$0 image credits. Add credits on either account, then tap Retry Studio to generate fresh product photos (no original selfies saved).
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex gap-2 shrink-0">
-                      <a
-                        href="https://platform.openai.com/settings/organization/billing/"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3.5 py-2 rounded-full bg-[#111110] text-white text-[11px] font-medium whitespace-nowrap"
-                      >
-                        OpenAI Billing
-                      </a>
-                      <a
-                        href="https://aistudio.google.com/rate-limit"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3.5 py-2 rounded-full bg-white text-[#111110] border border-black/15 text-[11px] font-medium whitespace-nowrap"
-                      >
-                        AI Studio
-                      </a>
+                  <div className="rounded-[22px] bg-[var(--amber)] border border-[#825216]/20 p-4 flex items-start gap-2.5 text-[13px] text-[var(--amber-ink)]">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">Studio photos are paused right now</p>
+                      <p className="text-[12px] opacity-85">
+                        Your garments are detected and described accurately without saving your original photo. Tap Retry Studio once free image generation is available.
+                      </p>
                     </div>
                   </div>
                 )}

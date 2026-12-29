@@ -17,7 +17,6 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
-import { createStudioCutout } from "@/lib/background-remove";
 import {
   extractIndividualGarments,
   generateStudioPhotoForPiece,
@@ -91,11 +90,9 @@ export default function ItemDetailPage() {
         updateItem(item.id, { imageUrl: fl.imageUrl });
         showToast("Replaced with new AI studio photo!", "volt");
       } else if (fl.reason === "quota_exceeded") {
-        showToast("Enable image billing on Google AI Studio to generate studio photos.");
+        showToast("Free studio photo limit reached — try again shortly.");
       } else {
-        const studioUrl = await createStudioCutout(item.imageUrl);
-        updateItem(item.id, { imageUrl: studioUrl });
-        showToast("Cleaned background!", "volt");
+        showToast("Could not generate studio photo right now — try again.");
       }
     } catch {
       showToast("Could not generate studio photo");
