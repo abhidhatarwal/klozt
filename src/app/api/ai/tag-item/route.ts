@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, clientKey } from "@/lib/rate-limit";
+import { callGeminiInteraction, extractJsonObject } from "@/lib/gemini";
 import type { Category, Occasion, Season } from "@/lib/types";
 
 interface TagResult {
@@ -14,6 +15,7 @@ interface TagResult {
   occasions: Occasion[];
   notes: string;
   engine: "ai" | "smart-local";
+  model?: string;
 }
 
 function smartHeuristicTag(
@@ -128,20 +130,6 @@ function smartHeuristicTag(
   };
 }
 
-function parseJsonBlock(raw: string): Record<string, unknown> | null {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    const match = raw.match(/\{[\s\S]*\}/);
-    if (!match) return null;
-    try {
-      return JSON.parse(match[0]);
-    } catch {
-      return null;
-    }
-  }
-}
-
 export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`tag:${clientKey(req.headers)}`, 25, 60_000);
   if (!rl.ok) {
@@ -153,7 +141,7 @@ export async function POST(req: NextRequest) {
   const colorName: string = body.dominantColorName || "Neutral";
   const colorHex: string = body.dominantHex || "#D9D4CB";
 
-  const prompt = `Analyze this clothing/fashion item image and return ONLY strict JSON with these keys:
+  const prompt = `Analyze this clothing/fashion item${filename ? ` (filename clue: "${filename}")` : ""} and return ONLY strict raw JSON with NO markdown fences:
 {
   "name": "short editorial product name (3-5 words)",
   "category": one of ["top","bottom","outerwear","shoes","accessory","dress"],
@@ -164,49 +152,28 @@ export async function POST(req: NextRequest) {
   "fabric": "best guess e.g. Heavy Cotton, Wool Blend, Denim, Nylon, Leather",
   "seasons": array of ["spring","summer","autumn","winter","all"],
   "occasions": array of ["casual","work","street","date","party","gym","formal"],
-  "notes": "1 short styling note"
+  "notes": "1 crisp Gen-Z styling note"
 }`;
 
-  const geminiKey = process.env.GEMINI_API_KEY;
-  if (geminiKey && imageUrl.startsWith("data:image/")) {
-    try {
-      const [meta, base64Data] = imageUrl.split(",");
-      const mimeType = meta.match(/data:(.*?);base64/)?.[1] || "image/jpeg";
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  { inline_data: { mime_type: mimeType, data: base64Data } },
-                ],
-              },
-            ],
-            generationConfig: { responseMimeType: "application/json" },
-          }),
-        }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        const parsed = parseJsonBlock(text);
-        if (parsed && parsed.name && parsed.category) {
-          return NextResponse.json({
-            ...parsed,
-            colorHex: parsed.colorHex || colorHex,
-            engine: "ai",
-          });
-        }
-      }
-    } catch {
-      // Fall through cleanly
+  // Primary: Gemini Interactions API (gemini-4-hydrogen -> gemini-3.5-flash-lite fallback)
+  const gemini = await callGeminiInteraction({
+    prompt,
+    imageDataUrl: imageUrl.startsWith("data:image/") ? imageUrl : undefined,
+  });
+
+  if (gemini) {
+    const parsed = extractJsonObject(gemini.text);
+    if (parsed && parsed.name && parsed.category) {
+      return NextResponse.json({
+        ...parsed,
+        colorHex: parsed.colorHex || colorHex,
+        engine: "ai",
+        model: gemini.model,
+      });
     }
   }
 
+  // Optional fallback: OpenAI Vision if configured
   const openaiKey = process.env.OPENAI_API_KEY;
   if (openaiKey && imageUrl.startsWith("data:image/")) {
     try {
@@ -234,12 +201,13 @@ export async function POST(req: NextRequest) {
       if (res.ok) {
         const data = await res.json();
         const text = data?.choices?.[0]?.message?.content || "";
-        const parsed = parseJsonBlock(text);
+        const parsed = extractJsonObject(text);
         if (parsed && parsed.name && parsed.category) {
           return NextResponse.json({
             ...parsed,
             colorHex: parsed.colorHex || colorHex,
             engine: "ai",
+            model: "gpt-4o-mini",
           });
         }
       }
@@ -248,6 +216,5 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Graceful instant local fallback
   return NextResponse.json(smartHeuristicTag(filename, colorName, colorHex));
 }
