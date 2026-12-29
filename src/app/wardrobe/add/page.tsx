@@ -64,9 +64,29 @@ export default function AddItemPage() {
   const [extracted, setExtracted] = useState<ExtractedGarmentDraft[]>([]);
   const [cleaningId, setCleaningId] = useState<string | null>(null);
 
-  // URL import state
+  // URL import state (single OR multiple links at once!)
   const [productUrl, setProductUrl] = useState("");
   const [importingUrl, setImportingUrl] = useState(false);
+  const [urlProgress, setUrlProgress] = useState<{ done: number; total: number } | null>(null);
+  const [urlDrafts, setUrlDrafts] = useState<
+    {
+      id: string;
+      selected: boolean;
+      imageUrl: string;
+      name: string;
+      brand: string;
+      category: Category;
+      subcategory: string;
+      primaryColor: string;
+      colorHex: string;
+      pattern: string;
+      fabric: string;
+      seasons: Season[];
+      occasions: Occasion[];
+      notes: string;
+      partialFromLink?: boolean;
+    }[]
+  >([]);
   const [importNote, setImportNote] = useState("");
   const [generatingSingleStudio, setGeneratingSingleStudio] = useState(false);
 
@@ -245,47 +265,147 @@ export default function AddItemPage() {
 
   const handleImportUrl = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!productUrl.trim()) return;
+    const matches = productUrl.match(/https?:\/\/[^\s,;"'<>]+/gi) || [];
+    const urls = Array.from(new Set(matches.map((u) => u.replace(/[).,;]+$/, "")))).slice(0, 10);
+    if (urls.length === 0) {
+      showToast("Paste at least one valid https:// product link.");
+      return;
+    }
+
     setImportingUrl(true);
     setImportNote("");
-    try {
-      const res = await fetch("/api/import-url", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: productUrl.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error || "Could not import URL");
-        return;
+
+    // Single link: open full single-item review form
+    if (urls.length === 1) {
+      try {
+        const res = await fetch("/api/import-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: urls[0] }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || "Could not import URL");
+          return;
+        }
+        if (data.imageUrl) setImageUrl(data.imageUrl);
+        setName(data.title || "Imported Piece");
+        setBrand(data.brand || "");
+        if (data.category) setCategory(data.category as Category);
+        if (data.subcategory) setSubcategory(data.subcategory);
+        if (data.primaryColor) setPrimaryColor(data.primaryColor);
+        if (data.colorHex) setColorHex(data.colorHex);
+        if (data.pattern) setPattern(data.pattern);
+        if (data.fabric) setFabric(data.fabric);
+        if (Array.isArray(data.seasons) && data.seasons.length) setSeasons(data.seasons as Season[]);
+        if (Array.isArray(data.occasions) && data.occasions.length) setOccasions(data.occasions as Occasion[]);
+        if (data.visualDescription || data.notes) setNotes(data.notes || data.visualDescription || "");
+        if (data.partialFromLink) {
+          setImportNote(
+            data.studioGenerated
+              ? "This store limited direct reading, so Klozt read the link details and created a studio preview. Double check the details or swap with a screenshot."
+              : "This store limited direct reading, so Klozt filled the details from the link. Upload a screenshot if you want an exact photo."
+          );
+        }
+        setSingleForm(true);
+        setMode("extract");
+        showToast("Imported product details!", "volt");
+      } catch {
+        showToast("Import failed. Try uploading a photo");
+      } finally {
+        setImportingUrl(false);
       }
-      if (data.imageUrl) setImageUrl(data.imageUrl);
-      setName(data.title || "Imported Piece");
-      setBrand(data.brand || "");
-      if (data.category) setCategory(data.category as Category);
-      if (data.subcategory) setSubcategory(data.subcategory);
-      if (data.primaryColor) setPrimaryColor(data.primaryColor);
-      if (data.colorHex) setColorHex(data.colorHex);
-      if (data.pattern) setPattern(data.pattern);
-      if (data.fabric) setFabric(data.fabric);
-      if (Array.isArray(data.seasons) && data.seasons.length) setSeasons(data.seasons as Season[]);
-      if (Array.isArray(data.occasions) && data.occasions.length) setOccasions(data.occasions as Occasion[]);
-      if (data.visualDescription || data.notes) setNotes(data.notes || data.visualDescription || "");
-      if (data.partialFromLink) {
-        setImportNote(
-          data.studioGenerated
-            ? "This store limited direct reading, so Klozt read the link details and created a studio preview. Double check the details or swap with a screenshot."
-            : "This store limited direct reading, so Klozt filled the details from the link. Upload a screenshot if you want an exact photo."
-        );
-      }
-      setSingleForm(true);
-      setMode("extract");
-      showToast("Imported product details!", "volt");
-    } catch {
-      showToast("Import failed. Try uploading a photo");
-    } finally {
-      setImportingUrl(false);
+      return;
     }
+
+    // Multiple links: extract EVERY product individually with progress bar
+    setUrlDrafts([]);
+    setUrlProgress({ done: 0, total: urls.length });
+    const imported: typeof urlDrafts = [];
+    let failedCount = 0;
+
+    for (let i = 0; i < urls.length; i++) {
+      try {
+        const res = await fetch("/api/import-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: urls[i] }),
+        });
+        if (!res.ok) {
+          failedCount++;
+        } else {
+          const data = await res.json();
+          imported.push({
+            id: `url-${Date.now()}-${i}`,
+            selected: true,
+            imageUrl: data.imageUrl || "/icon.svg",
+            name: data.title || "Imported Piece",
+            brand: data.brand || "",
+            category: (data.category as Category) || "top",
+            subcategory: data.subcategory || "Item",
+            primaryColor: data.primaryColor || "Neutral",
+            colorHex: data.colorHex || "#8A857D",
+            pattern: data.pattern || "Solid",
+            fabric: data.fabric || "Cotton",
+            seasons:
+              Array.isArray(data.seasons) && data.seasons.length
+                ? (data.seasons as Season[])
+                : ["all"],
+            occasions:
+              Array.isArray(data.occasions) && data.occasions.length
+                ? (data.occasions as Occasion[])
+                : ["casual"],
+            notes: data.notes || data.visualDescription || "",
+            partialFromLink: Boolean(data.partialFromLink),
+          });
+        }
+      } catch {
+        failedCount++;
+      }
+      setUrlProgress({ done: i + 1, total: urls.length });
+    }
+
+    setUrlDrafts(imported);
+    setUrlProgress(null);
+    setImportingUrl(false);
+    if (imported.length > 0) {
+      showToast(
+        failedCount > 0
+          ? `Imported ${imported.length} items (${failedCount} skipped)`
+          : `Imported ${imported.length} items!`,
+        "volt"
+      );
+    } else {
+      showToast("Could not read those links. Try uploading screenshots.");
+    }
+  };
+
+  const handleSaveUrlDrafts = () => {
+    const chosen = urlDrafts.filter((d) => d.selected);
+    if (!chosen.length) return;
+    addItemsBulk(
+      chosen.map((d) => ({
+        name: d.name.trim() || "Imported Piece",
+        imageUrl: d.imageUrl,
+        category: d.category,
+        subcategory: d.subcategory,
+        primaryColor: d.primaryColor,
+        colorHex: d.colorHex,
+        pattern: d.pattern,
+        fabric: d.fabric,
+        seasons: d.seasons,
+        occasions: d.occasions,
+        brand: d.brand,
+        size: "M",
+        price: 0,
+        purchaseDate: new Date().toISOString().slice(0, 10),
+        status: "clean",
+        favorite: false,
+        notes: d.notes,
+        collections: ["Core Capsule"],
+      }))
+    );
+    router.push("/wardrobe");
   };
 
   const handleGenerateSingleStudio = async () => {
@@ -387,34 +507,180 @@ export default function AddItemPage() {
         </p>
       </div>
 
-      {/* Store Link Import */}
+      {/* Store Link Import (single OR multiple links) */}
       {mode === "url" && (
-        <form
-          onSubmit={handleImportUrl}
-          className="rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-6 space-y-4"
-        >
-          <div className="flex items-center gap-2 text-[14px] font-semibold">
-            <Link2 className="w-4 h-4 text-[var(--cobalt)]" />
-            Paste Product Link (Myntra, Zara, Uniqlo, H&amp;M...)
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
+        <div className="space-y-4">
+          <form
+            onSubmit={handleImportUrl}
+            className="rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-5 sm:p-6 space-y-3.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[14px] font-semibold">
+                <Link2 className="w-4 h-4 text-[var(--cobalt)]" />
+                Paste One or Multiple Product Links
+              </div>
+              <span className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">
+                Up to 10 links at once
+              </span>
+            </div>
+            <textarea
               required
-              type="url"
+              rows={4}
               value={productUrl}
               onChange={(e) => setProductUrl(e.target.value)}
-              placeholder="https://..."
-              className="flex-1 h-12 px-4 rounded-full bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)]"
+              placeholder={"https://www.myntra.com/...\nhttps://www.zara.com/...\n(One link per line, or separated by spaces)"}
+              className="w-full p-4 rounded-[20px] bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)] resize-none"
             />
-            <button
-              type="submit"
-              disabled={importingUrl}
-              className="h-12 px-6 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium cursor-pointer disabled:opacity-50"
-            >
-              {importingUrl ? "Fetching..." : "Import Piece"}
-            </button>
-          </div>
-        </form>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[12px] text-[var(--ink-muted)]">
+                Each link is analyzed separately with AI details and a studio photo.
+              </p>
+              <button
+                type="submit"
+                disabled={importingUrl}
+                className="h-11 px-6 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                {importingUrl
+                  ? urlProgress
+                    ? `Reading ${urlProgress.done}/${urlProgress.total}...`
+                    : "Reading..."
+                  : "Import Links"}
+              </button>
+            </div>
+          </form>
+
+          {urlProgress && (
+            <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 space-y-2">
+              <div className="h-2.5 rounded-full bg-[var(--bg-studio)] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[var(--volt)] transition-all"
+                  style={{ width: `${(urlProgress.done / urlProgress.total) * 100}%` }}
+                />
+              </div>
+              <p className="text-center font-mono text-[11px] text-[var(--ink-muted)]">
+                Extracting product {urlProgress.done} / {urlProgress.total}...
+              </p>
+            </div>
+          )}
+
+          {urlDrafts.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-[21px] font-semibold">
+                  Imported {urlDrafts.length} Separate{" "}
+                  {urlDrafts.length === 1 ? "Item" : "Items"}
+                </h2>
+                <button
+                  type="button"
+                  disabled={urlDrafts.filter((d) => d.selected).length === 0}
+                  onClick={handleSaveUrlDrafts}
+                  className="h-10 px-5 rounded-full bg-[var(--volt)] text-[#111110] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <Check className="w-4 h-4" strokeWidth={2.5} />
+                  Save Selected ({urlDrafts.filter((d) => d.selected).length})
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {urlDrafts.map((draft) => (
+                  <div
+                    key={draft.id}
+                    className={cn(
+                      "rounded-[24px] bg-[var(--bg-surface)] border p-3.5 space-y-3 transition-all",
+                      draft.selected
+                        ? "border-[var(--ink)] ring-1 ring-[var(--volt)]"
+                        : "border-[var(--line)] opacity-55"
+                    )}
+                  >
+                    <div className="relative aspect-square rounded-[18px] bg-[#F4F2EE] p-3 flex items-center justify-center overflow-hidden">
+                      <img
+                        src={draft.imageUrl}
+                        alt={draft.name}
+                        className="w-full h-full object-contain rounded-xl"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setUrlDrafts((prev) =>
+                            prev.map((x) =>
+                              x.id === draft.id ? { ...x, selected: !x.selected } : x
+                            )
+                          )
+                        }
+                        className={cn(
+                          "absolute top-2.5 right-2.5 w-7 h-7 rounded-full border flex items-center justify-center cursor-pointer",
+                          draft.selected
+                            ? "bg-[#111110] border-[#111110] text-[var(--volt)]"
+                            : "bg-white border-black/20 text-transparent"
+                        )}
+                        aria-label="Toggle save"
+                      >
+                        <Check className="w-4 h-4" strokeWidth={2.5} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setUrlDrafts((prev) => prev.filter((x) => x.id !== draft.id))
+                        }
+                        className="absolute top-2.5 left-2.5 w-7 h-7 rounded-full bg-white/90 text-[#6f6a63] hover:text-[#b42318] flex items-center justify-center cursor-pointer"
+                        aria-label="Remove item"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-2">
+                      <input
+                        value={draft.name}
+                        onChange={(e) =>
+                          setUrlDrafts((prev) =>
+                            prev.map((x) =>
+                              x.id === draft.id ? { ...x, name: e.target.value } : x
+                            )
+                          )
+                        }
+                        className="w-full h-9 px-3 rounded-xl bg-[var(--bg-studio)] text-[13px] font-medium focus:outline-none"
+                      />
+                      <div className="flex items-center gap-2 min-w-0">
+                        <select
+                          value={draft.category}
+                          onChange={(e) =>
+                            setUrlDrafts((prev) =>
+                              prev.map((x) =>
+                                x.id === draft.id
+                                  ? { ...x, category: e.target.value as Category }
+                                  : x
+                              )
+                            )
+                          }
+                          className="flex-1 min-w-0 h-8 px-2.5 rounded-xl bg-[var(--bg-studio)] text-[11px] font-mono"
+                        >
+                          {CATEGORIES.map((c) => (
+                            <option key={c.value} value={c.value}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl bg-[var(--bg-studio)] font-mono text-[10px] text-[var(--ink-muted)] shrink-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full border border-black/15"
+                            style={{ backgroundColor: draft.colorHex }}
+                          />
+                          {draft.primaryColor}
+                        </span>
+                      </div>
+                      {draft.brand && (
+                        <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)] px-1">
+                          {draft.brand} · {draft.subcategory}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Batch Multi-Photo Extraction */}
