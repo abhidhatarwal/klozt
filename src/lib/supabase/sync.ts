@@ -23,6 +23,9 @@ export interface KloztCloudState {
   feedback: StyleFeedback[];
 }
 
+// In-memory cache so we never re-upload the exact same base64 photo on every state edit
+const uploadedUrlCache = new Map<string, string>();
+
 function dataUrlToBlob(dataUrl: string): Blob {
   const [meta, b64] = dataUrl.split(",");
   const mime = meta.match(/data:(.*?);base64/)?.[1] || "image/jpeg";
@@ -32,10 +35,21 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([bytes], { type: mime });
 }
 
+function isMissingColumnError(message: string | undefined, column: string): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return (
+    lower.includes(column.toLowerCase()) &&
+    (lower.includes("does not exist") ||
+      lower.includes("schema cache") ||
+      lower.includes("could not find"))
+  );
+}
+
 /**
  * Uploads a base64 data URL image to the private `wardrobe-images` bucket
- * under `<userId>/<path>.jpg` and returns a 1-year signed URL.
- * Static `/items/*.jpg` and external URLs pass through untouched.
+ * under `<userId>/<path>.<ext>` and returns a 1-year signed URL.
+ * Already-uploaded URLs are cached by fingerprint so they aren't re-uploaded.
  */
 async function maybeUploadImage(
   supabase: SupabaseClient,
@@ -44,18 +58,36 @@ async function maybeUploadImage(
   url: string
 ): Promise<string> {
   if (!url || !url.startsWith("data:image/")) return url;
+  const cacheKey = `${userId}:${fileKey}:${url.length}:${url.slice(-24)}`;
+  const cached = uploadedUrlCache.get(cacheKey);
+  if (cached) return cached;
+
   try {
-    const path = `${userId}/${fileKey}.jpg`;
     const blob = dataUrlToBlob(url);
+    const ext =
+      blob.type === "image/png"
+        ? "png"
+        : blob.type === "image/webp"
+          ? "webp"
+          : "jpg";
+    const path = `${userId}/${fileKey}.${ext}`;
     const { error } = await supabase.storage
       .from("wardrobe-images")
       .upload(path, blob, { upsert: true, contentType: blob.type || "image/jpeg" });
-    if (error) return url;
+    if (error) {
+      console.warn("[Klozt sync] Storage upload failed:", error.message);
+      return url;
+    }
     const { data } = await supabase.storage
       .from("wardrobe-images")
       .createSignedUrl(path, 60 * 60 * 24 * 365);
-    return data?.signedUrl || url;
-  } catch {
+    const finalUrl = data?.signedUrl || url;
+    if (data?.signedUrl) {
+      uploadedUrlCache.set(cacheKey, finalUrl);
+    }
+    return finalUrl;
+  } catch (err) {
+    console.warn("[Klozt sync] Storage upload error:", err);
     return url;
   }
 }
@@ -83,16 +115,19 @@ export async function pushCloudState(
   supabase: SupabaseClient,
   userId: string,
   state: KloztCloudState
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; itemImageUpdates?: Record<string, string> }> {
+  const errors: string[] = [];
+  const itemImageUpdates: Record<string, string> = {};
+
   try {
-    // 1. Profile
+    // 1. Profile (resilient if `username` column hasn't been migrated yet, and never blocks items!)
     const cleanUsername = state.profile.username
       ? state.profile.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "")
       : null;
-    const { error: profileErr } = await supabase.from("profiles").upsert({
+
+    const baseProfileRow = {
       id: userId,
       name: state.profile.name,
-      username: cleanUsername || null,
       city: state.profile.city,
       currency: state.profile.currency,
       temp_unit: state.profile.tempUnit,
@@ -103,49 +138,75 @@ export async function pushCloudState(
       auto_laundry_prompt: state.profile.autoLaundryPrompt ?? true,
       custom_collections: state.profile.customCollections ?? [],
       updated_at: new Date().toISOString(),
-    });
-    if (profileErr) return { ok: false, error: profileErr.message };
+    };
 
-    // 2. Items (upload data URL images to Storage first)
+    let { error: profileErr } = await supabase
+      .from("profiles")
+      .upsert({ ...baseProfileRow, username: cleanUsername || null });
+
+    if (profileErr && isMissingColumnError(profileErr.message, "username")) {
+      const retry = await supabase.from("profiles").upsert(baseProfileRow);
+      profileErr = retry.error;
+    }
+    if (profileErr) {
+      errors.push(`profiles: ${profileErr.message}`);
+      console.warn("[Klozt sync] profiles upsert failed:", profileErr.message);
+    }
+
+    // 2. Items (upload data URL images to Storage first & track signed URLs)
     if (state.items.length > 0) {
       const itemRows = await Promise.all(
-        state.items.map(async (it) => ({
-          id: it.id,
-          user_id: userId,
-          code: it.code,
-          name: it.name,
-          image_url: await maybeUploadImage(supabase, userId, `items/${it.id}`, it.imageUrl),
-          category: it.category,
-          subcategory: it.subcategory,
-          primary_color: it.primaryColor,
-          color_hex: it.colorHex,
-          pattern: it.pattern,
-          fabric: it.fabric,
-          seasons: it.seasons,
-          occasions: it.occasions,
-          brand: it.brand,
-          size: it.size,
-          price: it.price,
-          purchase_date: it.purchaseDate,
-          status: it.status,
-          wear_count: it.wearCount,
-          wears_since_wash: it.wearsSinceWash ?? 0,
-          max_wears_before_laundry: it.maxWearsBeforeLaundry ?? 3,
-          care_notes: it.careNotes ?? "",
-          collections: it.collections ?? [],
-          lent_to: it.lentTo ?? null,
-          lent_at: it.lentAt ?? null,
-          archived: Boolean(it.archived),
-          archive_reason: it.archiveReason ?? null,
-          resale_price: it.resalePrice ?? 0,
-          last_worn_at: it.lastWornAt,
-          favorite: it.favorite,
-          notes: it.notes,
-          created_at: it.createdAt,
-        }))
+        state.items.map(async (it) => {
+          const uploadedUrl = await maybeUploadImage(
+            supabase,
+            userId,
+            `items/${it.id}`,
+            it.imageUrl
+          );
+          if (uploadedUrl !== it.imageUrl && uploadedUrl.startsWith("http")) {
+            itemImageUpdates[it.id] = uploadedUrl;
+          }
+          return {
+            id: it.id,
+            user_id: userId,
+            code: it.code,
+            name: it.name,
+            image_url: uploadedUrl,
+            category: it.category,
+            subcategory: it.subcategory,
+            primary_color: it.primaryColor,
+            color_hex: it.colorHex,
+            pattern: it.pattern,
+            fabric: it.fabric,
+            seasons: it.seasons,
+            occasions: it.occasions,
+            brand: it.brand,
+            size: it.size,
+            price: it.price,
+            purchase_date: it.purchaseDate,
+            status: it.status,
+            wear_count: it.wearCount,
+            wears_since_wash: it.wearsSinceWash ?? 0,
+            max_wears_before_laundry: it.maxWearsBeforeLaundry ?? 3,
+            care_notes: it.careNotes ?? "",
+            collections: it.collections ?? [],
+            lent_to: it.lentTo ?? null,
+            lent_at: it.lentAt ?? null,
+            archived: Boolean(it.archived),
+            archive_reason: it.archiveReason ?? null,
+            resale_price: it.resalePrice ?? 0,
+            last_worn_at: it.lastWornAt,
+            favorite: it.favorite,
+            notes: it.notes,
+            created_at: it.createdAt,
+          };
+        })
       );
       const { error } = await supabase.from("wardrobe_items").upsert(itemRows);
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        errors.push(`items: ${error.message}`);
+        console.warn("[Klozt sync] wardrobe_items upsert failed:", error.message);
+      }
     }
 
     // 3. Outfits
@@ -168,7 +229,10 @@ export async function pushCloudState(
           created_at: o.createdAt,
         }))
       );
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        errors.push(`outfits: ${error.message}`);
+        console.warn("[Klozt sync] outfits upsert failed:", error.message);
+      }
     }
 
     // 4. Wear Logs
@@ -190,7 +254,10 @@ export async function pushCloudState(
         }))
       );
       const { error } = await supabase.from("wear_logs").upsert(logRows);
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        errors.push(`wear_logs: ${error.message}`);
+        console.warn("[Klozt sync] wear_logs upsert failed:", error.message);
+      }
     }
 
     // 5. Planned Looks
@@ -207,7 +274,10 @@ export async function pushCloudState(
           note: p.note ?? null,
         }))
       );
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        errors.push(`planned_looks: ${error.message}`);
+        console.warn("[Klozt sync] planned_looks upsert failed:", error.message);
+      }
     }
 
     // 6. Packing Lists
@@ -227,7 +297,10 @@ export async function pushCloudState(
           created_at: pl.createdAt,
         }))
       );
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        errors.push(`packing_lists: ${error.message}`);
+        console.warn("[Klozt sync] packing_lists upsert failed:", error.message);
+      }
     }
 
     // 7. Wishlist
@@ -251,7 +324,10 @@ export async function pushCloudState(
         }))
       );
       const { error } = await supabase.from("wishlist_items").upsert(wishRows);
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        errors.push(`wishlist: ${error.message}`);
+        console.warn("[Klozt sync] wishlist_items upsert failed:", error.message);
+      }
     }
 
     // 8. Style Feedback
@@ -266,10 +342,17 @@ export async function pushCloudState(
           created_at: f.createdAt,
         }))
       );
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        errors.push(`feedback: ${error.message}`);
+        console.warn("[Klozt sync] style_feedback upsert failed:", error.message);
+      }
     }
 
-    return { ok: true };
+    return {
+      ok: errors.length === 0,
+      error: errors.length ? errors.join(" | ") : undefined,
+      itemImageUpdates,
+    };
   } catch (err) {
     return {
       ok: false,

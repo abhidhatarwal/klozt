@@ -135,6 +135,12 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
 
   const pullDoneForUserRef = useRef<string | null>(null);
   const pushTimerRef = useRef<number | null>(null);
+  const dirtyRef = useRef(false);
+  const lastPullAtRef = useRef(0);
+  const lastErrorToastAtRef = useRef(0);
+  const applyingCloudRef = useRef(false);
+  const skipNextPushRef = useRef(true);
+  const [cloudReady, setCloudReady] = useState(false);
 
   const showToast = useCallback((text: string, tone: "dark" | "volt" = "dark") => {
     const id = String(Date.now() + Math.random());
@@ -145,16 +151,33 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const hydrateFromCloud = useCallback((data: Partial<PersistedState>) => {
+    applyingCloudRef.current = true;
+    skipNextPushRef.current = true;
     if (data.profile) {
       setProfile((prev) => ({ ...prev, ...data.profile, onboardingDone: true }));
     }
-    if (Array.isArray(data.items)) setItems(data.items);
+    if (Array.isArray(data.items)) {
+      setItems((prev) => {
+        if (!dirtyRef.current) return data.items!;
+        const byId = new Map<string, WardrobeItem>();
+        data.items!.forEach((it) => byId.set(it.id, it));
+        prev.forEach((it) => {
+          if (!byId.has(it.id)) byId.set(it.id, it);
+        });
+        return Array.from(byId.values()).sort((a, b) =>
+          (b.createdAt || "").localeCompare(a.createdAt || "")
+        );
+      });
+    }
     if (Array.isArray(data.outfits)) setOutfits(data.outfits);
     if (Array.isArray(data.wearLogs)) setWearLogs(data.wearLogs);
     if (Array.isArray(data.plannedLooks)) setPlannedLooks(data.plannedLooks);
     if (Array.isArray(data.packingLists)) setPackingLists(data.packingLists);
     if (Array.isArray(data.wishlist)) setWishlist(data.wishlist);
     if (Array.isArray(data.feedback)) setFeedback(data.feedback);
+    window.setTimeout(() => {
+      applyingCloudRef.current = false;
+    }, 0);
   }, []);
 
   // 1. Hydrate from IndexedDB (clean slate for new users)
@@ -195,34 +218,61 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
       setUser(nextUser);
       if (!nextUser) {
         pullDoneForUserRef.current = null;
+        setCloudReady(false);
+        dirtyRef.current = false;
+        skipNextPushRef.current = true;
       }
     });
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  useEffect(() => {
-    if (!hydrated || !user) return;
-    if (pullDoneForUserRef.current === user.id) return;
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
+  const pullLatest = useCallback(
+    async (force = false) => {
+      if (!user) return;
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      const now = Date.now();
+      if (!force && now - lastPullAtRef.current < 8000) return;
+      lastPullAtRef.current = now;
 
-    pullDoneForUserRef.current = user.id;
-    setSyncing(true);
-    pullCloudState(supabase, user.id)
-      .then((res) => {
+      setSyncing(true);
+      try {
+        const res = await pullCloudState(supabase, user.id);
         if (res.ok && res.data) {
           const hasCloudData =
             (res.data.items?.length ?? 0) > 0 ||
             (res.data.outfits?.length ?? 0) > 0 ||
+            (res.data.wearLogs?.length ?? 0) > 0 ||
             Boolean(res.data.profile);
+          const cloudMissingLocal =
+            ((res.data.items?.length ?? 0) === 0 && items.length > 0) ||
+            ((res.data.outfits?.length ?? 0) === 0 && outfits.length > 0);
           if (hasCloudData) {
             hydrateFromCloud(res.data);
             setLastSyncedAt(new Date().toISOString());
           }
+          if (cloudMissingLocal) {
+            // Device has local items not yet in cloud: push them automatically
+            dirtyRef.current = true;
+            skipNextPushRef.current = false;
+          }
+        } else if (!res.ok) {
+          console.warn("[Klozt sync] pull failed:", res.error);
         }
-      })
-      .finally(() => setSyncing(false));
-  }, [hydrated, user, hydrateFromCloud]);
+      } finally {
+        setSyncing(false);
+        setCloudReady(true);
+      }
+    },
+    [user, hydrateFromCloud, items.length, outfits.length]
+  );
+
+  useEffect(() => {
+    if (!hydrated || !user) return;
+    if (pullDoneForUserRef.current === user.id) return;
+    pullDoneForUserRef.current = user.id;
+    void pullLatest(true);
+  }, [hydrated, user, pullLatest]);
 
   // 3. Persist locally to IndexedDB immediately
   useEffect(() => {
@@ -250,10 +300,11 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
     profile,
   ]);
 
-  // 4. Auto-push to Supabase (debounced 2.5s) whenever signed-in user changes state
+  // 4. Auto-push to Supabase (fast 600ms debounce) only AFTER initial pull completes
   const syncNow = useCallback(async () => {
     const supabase = getSupabaseClient();
     if (!supabase || !user) return;
+    dirtyRef.current = false;
     setSyncing(true);
     const res = await pushCloudState(supabase, user.id, {
       profile,
@@ -266,7 +317,30 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
       feedback,
     });
     setSyncing(false);
-    if (res.ok) setLastSyncedAt(new Date().toISOString());
+    if (res.ok) {
+      setLastSyncedAt(new Date().toISOString());
+      if (res.itemImageUpdates && Object.keys(res.itemImageUpdates).length > 0) {
+        applyingCloudRef.current = true;
+        setItems((prev) =>
+          prev.map((it) =>
+            res.itemImageUpdates?.[it.id]
+              ? { ...it, imageUrl: res.itemImageUpdates[it.id] }
+              : it
+          )
+        );
+        window.setTimeout(() => {
+          applyingCloudRef.current = false;
+        }, 0);
+      }
+    } else {
+      dirtyRef.current = true;
+      console.warn("[Klozt sync] push failed:", res.error);
+      const now = Date.now();
+      if (now - lastErrorToastAtRef.current > 15_000) {
+        lastErrorToastAtRef.current = now;
+        showToast("Sync paused. Check connection and try again.");
+      }
+    }
   }, [
     user,
     profile,
@@ -277,20 +351,28 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
     packingLists,
     wishlist,
     feedback,
+    showToast,
   ]);
 
   useEffect(() => {
-    if (!hydrated || !user) return;
+    if (!hydrated || !user || !cloudReady) return;
+    if (applyingCloudRef.current) return;
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      return;
+    }
+    dirtyRef.current = true;
     if (pushTimerRef.current) window.clearTimeout(pushTimerRef.current);
     pushTimerRef.current = window.setTimeout(() => {
       void syncNow();
-    }, 2500);
+    }, 600);
     return () => {
       if (pushTimerRef.current) window.clearTimeout(pushTimerRef.current);
     };
   }, [
     hydrated,
     user,
+    cloudReady,
     items,
     outfits,
     wearLogs,
@@ -302,15 +384,38 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
     syncNow,
   ]);
 
-  // Auto-sync whenever user reconnects to the internet
+  // Auto-sync on reconnect, tab focus, visibility return, or page hide
   useEffect(() => {
-    if (!hydrated || !user) return;
+    if (!hydrated || !user || !cloudReady) return;
     const handleOnline = () => {
-      void syncNow();
+      if (dirtyRef.current) void syncNow();
+      else void pullLatest(true);
+    };
+    const handleFocus = () => {
+      if (!dirtyRef.current) void pullLatest(false);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        if (dirtyRef.current) void syncNow();
+      } else if (document.visibilityState === "visible") {
+        if (dirtyRef.current) void syncNow();
+        else void pullLatest(false);
+      }
+    };
+    const handlePageHide = () => {
+      if (dirtyRef.current) void syncNow();
     };
     window.addEventListener("online", handleOnline);
-    return () => window.removeEventListener("online", handleOnline);
-  }, [hydrated, user, syncNow]);
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("pagehide", handlePageHide);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("pagehide", handlePageHide);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [hydrated, user, cloudReady, syncNow, pullLatest]);
 
   // Apply light/dark theme
   useEffect(() => {
