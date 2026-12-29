@@ -673,20 +673,30 @@ export default function AddItemPage() {
                     <div className="flex items-start gap-2.5 text-[13px] text-[var(--amber-ink)]">
                       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                       <div>
-                        <p className="font-semibold">Studio image generation needs billing enabled</p>
+                        <p className="font-semibold">Studio image generation needs API credits</p>
                         <p className="text-[12px] opacity-85">
-                          Your current image API tier has 0 free image-gen quota, so no original photos were auto-selected. Enable billing on your Google AI Studio key (or add OpenAI) and tap Retry.
+                          Both Gemini and OpenAI keys currently have \$0 image credits. Add credits on either account, then tap Retry Studio to generate fresh product photos (no original selfies saved).
                         </p>
                       </div>
                     </div>
-                    <a
-                      href="https://aistudio.google.com/rate-limit"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="self-start sm:self-auto px-4 py-2 rounded-full bg-[#111110] text-white text-[12px] font-medium whitespace-nowrap shrink-0"
-                    >
-                      Open AI Studio
-                    </a>
+                    <div className="flex gap-2 shrink-0">
+                      <a
+                        href="https://platform.openai.com/settings/organization/billing/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3.5 py-2 rounded-full bg-[#111110] text-white text-[11px] font-medium whitespace-nowrap"
+                      >
+                        OpenAI Billing
+                      </a>
+                      <a
+                        href="https://aistudio.google.com/rate-limit"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3.5 py-2 rounded-full bg-white text-[#111110] border border-black/15 text-[11px] font-medium whitespace-nowrap"
+                      >
+                        AI Studio
+                      </a>
+                    </div>
                   </div>
                 )}
 

@@ -201,37 +201,44 @@ Strict rules:
     }
   }
 
-  // 2. Optional fallback: OpenAI gpt-image-1 edit endpoint (if OPENAI_API_KEY is configured)
+  // 2. OpenAI gpt-image-2 family edit endpoint (if OPENAI_API_KEY is configured)
   const openaiKey = process.env.OPENAI_API_KEY;
   if (openaiKey && hasDataImage) {
-    try {
-      const [meta, base64Data] = opts.imageDataUrl.split(",");
-      const mimeType = meta.match(/data:(.*?);base64/)?.[1] || "image/jpeg";
-      const binary = Buffer.from(base64Data, "base64");
-      const form = new FormData();
-      form.append("model", "gpt-image-1");
-      form.append("prompt", imagePrompt);
-      form.append("size", "1024x1024");
-      form.append("image", new Blob([binary], { type: mimeType }), "garment.jpg");
+    const [meta, base64Data] = opts.imageDataUrl.split(",");
+    const mimeType = meta.match(/data:(.*?);base64/)?.[1] || "image/jpeg";
+    const binary = Buffer.from(base64Data, "base64");
+    const openaiModels = ["gpt-image-2.6-flare", "gpt-image-2.5-flare", "gpt-image-2"];
 
-      const res = await fetch("https://api.openai.com/v1/images/edits", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${openaiKey}` },
-        body: form,
-      });
-      if (res.ok) {
+    for (const model of openaiModels) {
+      try {
+        const form = new FormData();
+        form.append("model", model);
+        form.append("prompt", imagePrompt);
+        form.append("size", "1024x1024");
+        form.append("image", new Blob([binary], { type: mimeType }), "garment.jpg");
+
+        const res = await fetch("https://api.openai.com/v1/images/edits", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${openaiKey}` },
+          body: form,
+        });
+        if (res.status === 429) {
+          sawQuotaError = true;
+          break;
+        }
+        if (!res.ok) continue;
         const json = await res.json();
         const b64 = json?.data?.[0]?.b64_json;
         if (b64) {
           return {
             ok: true,
             dataUrl: `data:image/png;base64,${b64}`,
-            model: "gpt-image-1",
+            model,
           };
         }
+      } catch {
+        // Try next OpenAI model
       }
-    } catch {
-      // Fall through
     }
   }
 
