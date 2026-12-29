@@ -10,12 +10,11 @@ import {
   Home,
   Layers,
   Moon,
-  Plus,
-  Settings,
   Shirt,
   ShoppingBag,
   Sparkles,
   Sun,
+  User,
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -42,23 +41,25 @@ const MOBILE_NAV = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { toast, profile, updateProfile, user, syncing } = useWardrobe();
+  const { toast, profile, updateProfile } = useWardrobe();
   const isDark = profile.theme === "dark";
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
+  const isProfile = pathname.startsWith("/profile") || pathname.startsWith("/settings");
+
   return (
     <div className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--ink)]">
-      {/* Top Editorial Bar */}
+      {/* Minimal Top Header Bar */}
       <header className="sticky top-0 z-40 backdrop-blur-xl bg-[var(--bg-canvas)]/84 border-b border-[var(--line)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <Link
             href="/"
-            className="flex items-center gap-2 group shrink-0"
+            className="flex items-center shrink-0"
             aria-label="Klozt home"
           >
-            <span className="font-display text-[22px] font-bold tracking-[-0.04em] leading-none">
+            <span className="font-display text-[21px] font-bold tracking-[-0.04em] leading-none">
               Klozt<span className="text-[var(--cobalt)]">.</span>
             </span>
           </Link>
@@ -92,68 +93,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          {/* Right Actions */}
+          {/* Right: ONLY Dark/Light toggle + Profile */}
           <div className="flex items-center gap-2 shrink-0">
-            {!user ? (
-              <Link
-                href="/login"
-                className="hidden sm:inline-flex items-center h-9 px-3 rounded-full bg-[var(--bg-surface)] border border-[var(--line)] hover:border-[var(--line-strong)] text-[12px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
-              >
-                Sign in
-              </Link>
-            ) : (
-              <Link
-                href="/settings"
-                title={syncing ? "Syncing to cloud..." : `Synced: ${user.email}`}
-                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--bg-surface)] border border-[var(--line)] text-[11px] font-mono text-[var(--ink-muted)]"
-              >
-                <span
-                  className={cn(
-                    "w-2 h-2 rounded-full",
-                    syncing ? "bg-[var(--cobalt)] animate-pulse" : "bg-[#22a06b]"
-                  )}
-                />
-                {syncing ? "syncing" : "synced"}
-              </Link>
-            )}
-
             <button
               type="button"
               onClick={() => updateProfile({ theme: isDark ? "light" : "dark" })}
               className="w-9 h-9 rounded-full bg-[var(--bg-surface)] border border-[var(--line)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
-              aria-label="Toggle dark mode"
+              aria-label="Toggle dark or light mode"
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
             <Link
-              href="/settings"
+              href="/profile"
               className={cn(
-                "w-9 h-9 rounded-full border flex items-center justify-center transition-all",
-                pathname.startsWith("/settings")
+                "inline-flex items-center gap-1.5 h-9 pl-2.5 pr-3.5 rounded-full border text-[13px] font-medium transition-all",
+                isProfile
                   ? "bg-[var(--ink)] text-[var(--bg-canvas)] border-[var(--ink)]"
-                  : "bg-[var(--bg-surface)] text-[var(--ink-muted)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]"
+                  : "bg-[var(--bg-surface)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
               )}
-              aria-label="Settings"
+              aria-label="Profile"
             >
-              <Settings className="w-4 h-4" strokeWidth={1.8} />
+              <User className="w-4 h-4" strokeWidth={1.9} />
+              <span>Profile</span>
             </Link>
-
-            <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.96 }}>
-              <Link
-                href="/wardrobe/add"
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 sm:px-4 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium transition-colors shadow-[0_6px_18px_rgba(17,17,16,0.14)]"
-              >
-                <Plus className="w-4 h-4 text-[var(--volt)]" strokeWidth={2.5} />
-                <span>Add</span>
-              </Link>
-            </motion.div>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-28 md:pb-14">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-5 pb-24 md:pb-8">
         {children}
       </main>
 

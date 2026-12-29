@@ -302,6 +302,16 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
     syncNow,
   ]);
 
+  // Auto-sync whenever user reconnects to the internet
+  useEffect(() => {
+    if (!hydrated || !user) return;
+    const handleOnline = () => {
+      void syncNow();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [hydrated, user, syncNow]);
+
   // Apply light/dark theme
   useEffect(() => {
     if (!hydrated) return;
@@ -470,8 +480,7 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
       const limit =
         target.maxWearsBeforeLaundry ?? DEFAULT_LAUNDRY_LIMIT[target.category] ?? 3;
       const nextSinceWash = (target.wearsSinceWash ?? 0) + 1;
-      const needsWash =
-        (profile.autoLaundryPrompt ?? true) && nextSinceWash >= limit && limit < 50;
+      const needsWash = false;
 
       setItems((prev) =>
         prev.map((item) =>
@@ -563,8 +572,7 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
           const limit =
             item.maxWearsBeforeLaundry ?? DEFAULT_LAUNDRY_LIMIT[item.category] ?? 3;
           const nextSinceWash = (item.wearsSinceWash ?? 0) + 1;
-          const needsWash =
-            (profile.autoLaundryPrompt ?? true) && nextSinceWash >= limit && limit < 50;
+          const needsWash = false;
           if (needsWash && item.status === "clean") movedToLaundry++;
           return {
             ...item,

@@ -4,7 +4,6 @@ import React, { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
 import type { UserProfile, WardrobeItem, WearLog } from "@/lib/types";
-import { costPerWear, formatMoney } from "@/lib/utils";
 import { editorialEase } from "./MotionPrimitives";
 
 interface WrappedModalProps {
@@ -27,14 +26,7 @@ export function WrappedModal({
   const stats = useMemo(() => {
     const active = items.filter((i) => !i.archived);
     const totalWears = active.reduce((s, i) => s + i.wearCount, 0);
-    const totalValue = active.reduce((s, i) => s + (i.price || 0), 0);
-    const resaleEarned = items.reduce((s, i) => s + (i.resalePrice || 0), 0);
     const mvp = [...active].sort((a, b) => b.wearCount - a.wearCount)[0];
-    const bestValue = [...active]
-      .filter((i) => i.price > 0)
-      .sort((a, b) => costPerWear(a.price, a.wearCount) - costPerWear(b.price, b.wearCount))[0];
-
-    const topColor = active[0]?.primaryColor ?? "Neutral";
     const vibePersona =
       profile.preferredVibes[0] === "baggy"
         ? "Volume Curator"
@@ -44,13 +36,16 @@ export function WrappedModal({
             ? "Off-Duty Icon"
             : "Clean Minimalist";
 
+    const colorCounts = new Map<string, number>();
+    active.forEach((i) => {
+      colorCounts.set(i.primaryColor, (colorCounts.get(i.primaryColor) ?? 0) + 1);
+    });
+    const topColor = [...colorCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Neutral";
+
     return {
       count: active.length,
       totalWears,
-      totalValue,
-      netSpend: Math.max(0, totalValue - resaleEarned),
       mvp,
-      bestValue,
       topColor,
       logsCount: wearLogs.length,
       vibePersona,
@@ -63,7 +58,7 @@ export function WrappedModal({
       bg: "bg-[#111110] text-white",
       kicker: "Klozt Wrapped",
       headline: `Your Style Era:\n${stats.vibePersona}`,
-      sub: `${stats.count} curated pieces · ${stats.totalWears} total wears logged across your rotation.`,
+      sub: `${stats.count} pieces · ${stats.totalWears} total wears logged in your rotation.`,
       accent: (
         <div className="flex items-center justify-center -space-x-2 pt-4">
           {stats.swatches.map((hex, i) => (
@@ -93,16 +88,12 @@ export function WrappedModal({
     },
     {
       bg: "bg-[#2544FF] text-white",
-      kicker: "Smartest Buy",
-      headline: stats.bestValue
-        ? `${formatMoney(costPerWear(stats.bestValue.price, stats.bestValue.wearCount), profile.currency)}/wear`
-        : "Zero Waste",
-      sub: stats.bestValue
-        ? `${stats.bestValue.name} paid for itself quickly. Net archive spend: ${formatMoney(stats.netSpend, profile.currency)}.`
-        : `Total archive value: ${formatMoney(stats.totalValue, profile.currency)}.`,
+      kicker: "Color Signature",
+      headline: stats.topColor,
+      sub: `Your most frequent shade across ${stats.logsCount} outfit logs.`,
       accent: (
         <div className="mt-4 px-5 py-2.5 rounded-full bg-white/15 font-mono text-[12px] inline-block">
-          ARCHIVE VALUE · {formatMoney(stats.totalValue, profile.currency)}
+          {stats.vibePersona.toUpperCase()}
         </div>
       ),
     },
@@ -127,7 +118,6 @@ export function WrappedModal({
             onClick={(e) => e.stopPropagation()}
             className={`relative w-full max-w-sm aspect-[9/15] max-h-[82vh] rounded-[36px] p-7 flex flex-col justify-between shadow-2xl overflow-hidden transition-colors duration-500 ${current.bg}`}
           >
-            {/* Progress Bars */}
             <div className="space-y-4">
               <div className="flex items-center gap-1.5">
                 {slides.map((_, i) => (
@@ -162,7 +152,6 @@ export function WrappedModal({
               </div>
             </div>
 
-            {/* Body */}
             <AnimatePresence mode="wait">
               <motion.div
                 key={slide}
@@ -182,7 +171,6 @@ export function WrappedModal({
               </motion.div>
             </AnimatePresence>
 
-            {/* Controls */}
             <div className="flex items-center justify-between">
               <button
                 type="button"

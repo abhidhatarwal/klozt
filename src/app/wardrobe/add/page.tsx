@@ -22,12 +22,9 @@ import { findPotentialDuplicates } from "@/lib/stylist-engine";
 import {
   CATEGORIES,
   DEFAULT_COLLECTIONS,
-  DEFAULT_LAUNDRY_LIMIT,
   OCCASIONS,
   SEASONS,
-  STATUS_META,
   type Category,
-  type ItemStatus,
   type Occasion,
   type Season,
 } from "@/lib/types";
@@ -88,10 +85,6 @@ export default function AddItemPage() {
   const [collections, setCollections] = useState<string[]>(["Core Capsule"]);
   const [brand, setBrand] = useState("");
   const [size, setSize] = useState("M");
-  const [price, setPrice] = useState("");
-  const [maxWears, setMaxWears] = useState("1");
-  const [careNotes, setCareNotes] = useState("");
-  const [status, setStatus] = useState<ItemStatus>("clean");
   const [notes, setNotes] = useState("");
 
   const availableCollections = profile.customCollections ?? DEFAULT_COLLECTIONS;
@@ -131,7 +124,6 @@ export default function AddItemPage() {
       setName(tag.name || `${processed.dominantColorName} Piece`);
       const cat: Category = tag.category || "top";
       setCategory(cat);
-      setMaxWears(String(DEFAULT_LAUNDRY_LIMIT[cat] ?? 3));
       setSubcategory(tag.subcategory || "");
       setPattern(tag.pattern || "Solid");
       setFabric(tag.fabric || "Cotton");
@@ -224,7 +216,6 @@ export default function AddItemPage() {
       }
       setName(data.title || "Imported Piece");
       setBrand(data.brand || "");
-      setPrice(data.price ? String(data.price) : "");
       setMode("single");
       showToast("Imported product details!", "volt");
     } catch {
@@ -278,11 +269,9 @@ export default function AddItemPage() {
       collections,
       brand: brand.trim(),
       size: size.trim() || "M",
-      price: Number(price) || 0,
-      maxWearsBeforeLaundry: Math.max(1, Number(maxWears) || DEFAULT_LAUNDRY_LIMIT[category]),
-      careNotes: careNotes.trim(),
+      price: 0,
       purchaseDate: new Date().toISOString().slice(0, 10),
-      status,
+      status: "clean",
       favorite: false,
       notes: notes.trim(),
     });
@@ -365,7 +354,7 @@ export default function AddItemPage() {
             </button>
           </div>
           <p className="text-[11px] text-[var(--ink-subtle)]">
-            Automatically pulls the product photo, title, brand & price when supported by the store.
+            Automatically pulls the product photo, title & brand when supported by the store.
           </p>
         </form>
       )}
@@ -700,10 +689,7 @@ export default function AddItemPage() {
                   <button
                     key={c.value}
                     type="button"
-                    onClick={() => {
-                      setCategory(c.value);
-                      setMaxWears(String(DEFAULT_LAUNDRY_LIMIT[c.value] ?? 3));
-                    }}
+                    onClick={() => setCategory(c.value)}
                     className={cn(
                       "px-3.5 py-1.5 rounded-full text-[12px] font-medium cursor-pointer",
                       category === c.value
@@ -771,27 +757,23 @@ export default function AddItemPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                  Price ({profile.currency})
+                  Size
                 </label>
                 <input
-                  type="number"
-                  min="0"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  placeholder="0"
+                  value={size}
+                  onChange={(e) => setSize(e.target.value)}
+                  placeholder="M / 32 / 42"
                   className="w-full h-11 px-3.5 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[13px]"
                 />
               </div>
               <div className="space-y-1.5">
                 <label className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                  Wears Before Wash
+                  Pattern
                 </label>
                 <input
-                  type="number"
-                  min="1"
-                  max="99"
-                  value={maxWears}
-                  onChange={(e) => setMaxWears(e.target.value)}
+                  value={pattern}
+                  onChange={(e) => setPattern(e.target.value)}
+                  placeholder="Solid, Striped..."
                   className="w-full h-11 px-3.5 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[13px]"
                 />
               </div>
@@ -889,50 +871,16 @@ export default function AddItemPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                  Size
-                </label>
-                <input
-                  value={size}
-                  onChange={(e) => setSize(e.target.value)}
-                  className="w-full h-10 px-3.5 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[13px]"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                  Care Notes
-                </label>
-                <input
-                  value={careNotes}
-                  onChange={(e) => setCareNotes(e.target.value)}
-                  placeholder="Cold wash, hang dry"
-                  className="w-full h-10 px-3.5 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[13px]"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {(["clean", "laundry", "dry_clean"] as ItemStatus[]).map((st) => {
-                const m = STATUS_META[st];
-                return (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatus(st)}
-                    className={cn(
-                      "px-3 py-1.5 rounded-full text-[12px] font-medium flex items-center gap-1.5 border cursor-pointer",
-                      status === st
-                        ? "border-[var(--ink)] bg-[var(--bg-surface)]"
-                        : "border-transparent bg-[var(--bg-studio)] text-[var(--ink-muted)]"
-                    )}
-                  >
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: m.dot }} />
-                    {m.label}
-                  </button>
-                );
-              })}
+            <div className="space-y-1.5">
+              <label className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+                Notes
+              </label>
+              <input
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Fit notes or styling ideas"
+                className="w-full h-11 px-3.5 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[13px]"
+              />
             </div>
 
             <motion.button

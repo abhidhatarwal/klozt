@@ -17,7 +17,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   theme: "light",
   colorSeason: "Neutral / All",
   silhouette: "relaxed",
-  autoLaundryPrompt: true,
+  autoLaundryPrompt: false,
   customCollections: DEFAULT_COLLECTIONS,
   onboardingDone: false,
 };

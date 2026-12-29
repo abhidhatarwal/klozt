@@ -7,38 +7,29 @@ import { ArrowUpRight, Calendar, Sparkles } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
 import { analyzeWardrobeGaps } from "@/lib/stylist-engine";
 import { CATEGORIES } from "@/lib/types";
-import {
-  cn,
-  costPerWear,
-  daysSince,
-  formatMoney,
-  formatShortDate,
-} from "@/lib/utils";
+import { cn, daysSince, formatShortDate } from "@/lib/utils";
 import { WrappedModal } from "@/components/WrappedModal";
 import { editorialEase, PageTransition, Reveal } from "@/components/MotionPrimitives";
 
 export default function InsightsPage() {
-  const { items, wearLogs, profile } = useWardrobe();
+  const { items, outfits, wearLogs, profile } = useWardrobe();
   const [wrappedOpen, setWrappedOpen] = useState(false);
 
   const activeItems = useMemo(() => items.filter((i) => !i.archived), [items]);
 
-  const sortedByValue = useMemo(() => {
-    return [...activeItems]
-      .filter((i) => i.price > 0)
-      .sort(
-        (a, b) =>
-          costPerWear(a.price, a.wearCount) - costPerWear(b.price, b.wearCount)
-      );
+  const mostWorn = useMemo(() => {
+    return [...activeItems].sort((a, b) => b.wearCount - a.wearCount);
   }, [activeItems]);
 
-  const finance = useMemo(() => {
-    const gross = items.reduce((s, i) => s + (i.price || 0), 0);
-    const resale = items.reduce((s, i) => s + (i.resalePrice || 0), 0);
-    const net = Math.max(0, gross - resale);
-    const lentOut = activeItems.filter((i) => Boolean(i.lentTo)).length;
-    return { gross, resale, net, lentOut };
-  }, [activeItems, items]);
+  const totalWears = useMemo(
+    () => activeItems.reduce((s, i) => s + i.wearCount, 0),
+    [activeItems]
+  );
+
+  const lentOut = useMemo(
+    () => activeItems.filter((i) => Boolean(i.lentTo)).length,
+    [activeItems]
+  );
 
   const forgotten = useMemo(() => {
     return activeItems.filter((i) => {
@@ -51,9 +42,6 @@ export default function InsightsPage() {
     return CATEGORIES.map((c) => ({
       ...c,
       count: activeItems.filter((i) => i.category === c.value).length,
-      spend: activeItems
-        .filter((i) => i.category === c.value)
-        .reduce((s, i) => s + (i.price || 0), 0),
     })).filter((c) => c.count > 0);
   }, [activeItems]);
 
@@ -76,14 +64,14 @@ export default function InsightsPage() {
   }, [wearLogs]);
 
   return (
-    <PageTransition className="space-y-8">
+    <PageTransition className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1">
-            Analytics & Wear History
+            Style Insights
           </p>
           <h1 className="font-display text-[32px] sm:text-[42px] font-semibold tracking-[-0.04em] leading-none">
-            Closet Insights<span className="text-[var(--cobalt)]">.</span>
+            Closet Stats<span className="text-[var(--cobalt)]">.</span>
           </h1>
         </div>
 
@@ -93,17 +81,17 @@ export default function InsightsPage() {
           className="self-start sm:self-auto h-11 px-5 rounded-full bg-[var(--volt)] text-[#111110] text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer shadow"
         >
           <Sparkles className="w-4 h-4" />
-          Open Klozt Wrapped
+          Klozt Wrapped
         </motion.button>
       </div>
 
-      {/* Finance Summary Strip */}
+      {/* Simple Wardrobe Metrics (NO money) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: "Gross Value", value: formatMoney(finance.gross, profile.currency) },
-          { label: "Resale Recovered", value: formatMoney(finance.resale, profile.currency) },
-          { label: "Net Spend", value: formatMoney(finance.net, profile.currency) },
-          { label: "Currently Lent", value: `${finance.lentOut} pieces` },
+          { label: "Total Pieces", value: activeItems.length },
+          { label: "Saved Looks", value: outfits.length },
+          { label: "Total Wears", value: totalWears },
+          { label: "Lent Out", value: lentOut },
         ].map((stat) => (
           <div
             key={stat.label}
@@ -112,7 +100,7 @@ export default function InsightsPage() {
             <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">
               {stat.label}
             </p>
-            <p className="font-display text-[24px] font-semibold mt-1">{stat.value}</p>
+            <p className="font-display text-[26px] font-semibold mt-1">{stat.value}</p>
           </div>
         ))}
       </div>
@@ -146,12 +134,12 @@ export default function InsightsPage() {
         </section>
       </Reveal>
 
-      {/* AI Gap Tips */}
+      {/* Capsule Tips */}
       <Reveal delay={0.06}>
         <section className="space-y-3">
           <h2 className="font-display text-[20px] font-semibold flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[var(--cobalt)]" />
-            Smart Capsule Tips
+            Capsule Tips
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {gaps.map((gap, i) => (
@@ -178,63 +166,73 @@ export default function InsightsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Reveal delay={0.1} className="lg:col-span-7">
           <section className="rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-5 space-y-4">
-            <h2 className="font-display text-[19px] font-semibold">Cost-Per-Wear Ranking</h2>
-            <div className="divide-y divide-[var(--line)]">
-              {sortedByValue.slice(0, 6).map((item, idx) => (
-                <Link
-                  key={item.id}
-                  href={`/wardrobe/${item.id}`}
-                  className="py-3 flex items-center gap-3 hover:opacity-80"
-                >
-                  <span className="font-mono text-[11px] text-[var(--ink-subtle)] w-5">
-                    0{idx + 1}
-                  </span>
-                  <img
-                    src={item.imageUrl}
-                    alt={item.name}
-                    className="w-11 h-11 rounded-xl object-cover bg-[var(--bg-studio)] shrink-0"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-medium truncate">{item.name}</p>
-                    <p className="font-mono text-[10px] text-[var(--ink-muted)]">
-                      {item.wearCount} wears · {formatMoney(item.price, profile.currency)}
-                    </p>
-                  </div>
-                  <span className="font-display text-[16px] font-semibold">
-                    {formatMoney(costPerWear(item.price, item.wearCount), profile.currency)}
-                    <span className="font-mono text-[10px] font-normal text-[var(--ink-muted)]">
-                      /w
+            <h2 className="font-display text-[19px] font-semibold">Most Worn</h2>
+            {mostWorn.length === 0 ? (
+              <p className="text-[13px] text-[var(--ink-muted)] py-4">
+                Start logging outfits to see your most worn pieces.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--line)]">
+                {mostWorn.slice(0, 6).map((item, idx) => (
+                  <Link
+                    key={item.id}
+                    href={`/wardrobe/${item.id}`}
+                    className="py-3 flex items-center gap-3 hover:opacity-80"
+                  >
+                    <span className="font-mono text-[11px] text-[var(--ink-subtle)] w-5">
+                      0{idx + 1}
                     </span>
-                  </span>
-                </Link>
-              ))}
-            </div>
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="w-11 h-11 rounded-xl object-cover bg-[var(--bg-studio)] shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium truncate">{item.name}</p>
+                      <p className="font-mono text-[10px] text-[var(--ink-muted)]">
+                        {item.brand || item.subcategory}
+                      </p>
+                    </div>
+                    <span className="font-display text-[16px] font-semibold">
+                      {item.wearCount}
+                      <span className="font-mono text-[10px] font-normal text-[var(--ink-muted)] ml-0.5">
+                        w
+                      </span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </section>
         </Reveal>
 
         <Reveal delay={0.14} className="lg:col-span-5 space-y-6">
           <section className="rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-5 space-y-4">
-            <h2 className="font-display text-[19px] font-semibold">Category & Spend</h2>
-            <div className="space-y-3">
-              {categoryCounts.map((c) => (
-                <div key={c.value} className="space-y-1">
-                  <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-medium">{c.label}</span>
-                    <span className="font-mono text-[10px] text-[var(--ink-muted)]">
-                      {c.count} · {formatMoney(c.spend, profile.currency)}
-                    </span>
+            <h2 className="font-display text-[19px] font-semibold">Category Balance</h2>
+            {categoryCounts.length === 0 ? (
+              <p className="text-[13px] text-[var(--ink-muted)]">No categories yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {categoryCounts.map((c) => (
+                  <div key={c.value} className="space-y-1">
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className="font-medium">{c.label}</span>
+                      <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                        {c.count}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[var(--bg-studio)] overflow-hidden">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${(c.count / maxCatCount) * 100}%` }}
+                        transition={{ duration: 0.7, ease: editorialEase }}
+                        className="h-full rounded-full bg-[var(--ink)]"
+                      />
+                    </div>
                   </div>
-                  <div className="h-2 rounded-full bg-[var(--bg-studio)] overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${(c.count / maxCatCount) * 100}%` }}
-                      transition={{ duration: 0.7, ease: editorialEase }}
-                      className="h-full rounded-full bg-[var(--ink)]"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {forgotten.length > 0 && (
@@ -299,7 +297,6 @@ export default function InsightsPage() {
                   <p className="text-[13px] font-medium">{log.outfitName}</p>
                   <p className="font-mono text-[10px] text-[var(--ink-muted)]">
                     {log.date} · {log.itemIds.length} pieces
-                    {log.weatherTemp !== undefined ? ` · ${log.weatherTemp}°C` : ""}
                   </p>
                 </div>
                 <div className="flex -space-x-2">

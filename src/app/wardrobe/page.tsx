@@ -11,7 +11,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
-  WashingMachine,
+  Trash2,
   X,
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
@@ -21,7 +21,6 @@ import {
   OCCASIONS,
   SEASONS,
   type Category,
-  type ItemStatus,
   type Occasion,
   type Season,
 } from "@/lib/types";
@@ -30,12 +29,11 @@ import { ItemCard } from "@/components/ItemCard";
 import { PageTransition, springSnappy } from "@/components/MotionPrimitives";
 
 export default function WardrobePage() {
-  const { items, profile, toggleItemFavorite, bulkSetStatus } = useWardrobe();
+  const { items, profile, toggleItemFavorite, deleteItem } = useWardrobe();
 
   const [category, setCategory] = useState<"all" | Category>("all");
   const [collection, setCollection] = useState<string>("all");
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | ItemStatus>("all");
   const [seasonFilter, setSeasonFilter] = useState<"all" | Season>("all");
   const [occasionFilter, setOccasionFilter] = useState<"all" | Occasion>("all");
   const [showArchived, setShowArchived] = useState(false);
@@ -46,18 +44,12 @@ export default function WardrobePage() {
 
   const collections = profile.customCollections ?? DEFAULT_COLLECTIONS;
 
-  const laundryCount = useMemo(
-    () => items.filter((i) => !i.archived && i.status !== "clean").length,
-    [items]
-  );
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((item) => {
       if (showArchived ? !item.archived : Boolean(item.archived)) return false;
       if (category !== "all" && item.category !== category) return false;
       if (collection !== "all" && !(item.collections ?? []).includes(collection)) return false;
-      if (statusFilter !== "all" && item.status !== statusFilter) return false;
       if (
         seasonFilter !== "all" &&
         !item.seasons.includes(seasonFilter) &&
@@ -75,19 +67,9 @@ export default function WardrobePage() {
       }
       return true;
     });
-  }, [
-    items,
-    showArchived,
-    category,
-    collection,
-    query,
-    statusFilter,
-    seasonFilter,
-    occasionFilter,
-  ]);
+  }, [items, showArchived, category, collection, query, seasonFilter, occasionFilter]);
 
   const activeFilterCount =
-    (statusFilter !== "all" ? 1 : 0) +
     (seasonFilter !== "all" ? 1 : 0) +
     (occasionFilter !== "all" ? 1 : 0) +
     (collection !== "all" ? 1 : 0);
@@ -99,7 +81,6 @@ export default function WardrobePage() {
   };
 
   const clearFilters = () => {
-    setStatusFilter("all");
     setSeasonFilter("all");
     setOccasionFilter("all");
     setCollection("all");
@@ -108,11 +89,11 @@ export default function WardrobePage() {
   };
 
   return (
-    <PageTransition className="space-y-6">
+    <PageTransition className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1">
-            {showArchived ? "Archived / Resold" : "Digital Archive"} · {filtered.length} pieces
+            {showArchived ? "Archived" : "Closet"} · {filtered.length} pieces
           </p>
           <h1 className="font-display text-[32px] sm:text-[40px] font-semibold tracking-[-0.04em] leading-none">
             Your Closet<span className="text-[var(--cobalt)]">.</span>
@@ -120,19 +101,13 @@ export default function WardrobePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setStatusFilter(statusFilter === "laundry" ? "all" : "laundry")}
-            className={cn(
-              "h-9 px-3 rounded-full border text-[12px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors",
-              statusFilter === "laundry"
-                ? "bg-[var(--amber)] text-[var(--amber-ink)] border-[#825216]/25"
-                : "bg-[var(--bg-surface)] text-[var(--ink-muted)] border-[var(--line)]"
-            )}
+          <Link
+            href="/wardrobe/add"
+            className="h-9 px-3.5 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[12px] font-medium inline-flex items-center gap-1.5"
           >
-            <WashingMachine className="w-3.5 h-3.5" />
-            Laundry ({laundryCount})
-          </button>
+            <Plus className="w-3.5 h-3.5 text-[var(--volt)]" strokeWidth={2.5} />
+            Add
+          </Link>
 
           <button
             type="button"
@@ -228,10 +203,10 @@ export default function WardrobePage() {
             className="overflow-hidden"
           >
             <div className="rounded-[24px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 sm:p-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    Collection / Capsule
+                    Collection
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {["all", ...collections].map((col) => (
@@ -247,29 +222,6 @@ export default function WardrobePage() {
                         )}
                       >
                         {col === "all" ? "All" : col}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                    Status
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(["all", "clean", "laundry", "dry_clean"] as const).map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => setStatusFilter(st)}
-                        className={cn(
-                          "px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer",
-                          statusFilter === st
-                            ? "bg-[var(--ink)] text-[var(--bg-canvas)]"
-                            : "bg-[var(--bg-studio)] text-[var(--ink-muted)]"
-                        )}
-                      >
-                        {st === "all" ? "All" : st === "dry_clean" ? "Dry Clean" : st === "laundry" ? "Laundry" : "Clean"}
                       </button>
                     ))}
                   </div>
@@ -396,35 +348,23 @@ export default function WardrobePage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
-            className="sticky top-[74px] z-30 rounded-full bg-[#111110] text-white px-4 py-2.5 flex items-center justify-between gap-3 shadow-xl"
+            className="sticky top-[68px] z-30 rounded-full bg-[#111110] text-white px-4 py-2.5 flex items-center justify-between gap-3 shadow-xl"
           >
             <span className="font-mono text-[11px] uppercase tracking-[0.06em]">
               <span className="text-[var(--volt)]">{selectedIds.length}</span> selected
             </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  bulkSetStatus(selectedIds, "clean");
-                  setSelectedIds([]);
-                  setSelectMode(false);
-                }}
-                className="px-3 py-1 rounded-full bg-white/15 text-[12px] font-medium cursor-pointer"
-              >
-                Clean
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  bulkSetStatus(selectedIds, "laundry");
-                  setSelectedIds([]);
-                  setSelectMode(false);
-                }}
-                className="px-3 py-1 rounded-full bg-[var(--volt)] text-[#111110] text-[12px] font-medium cursor-pointer"
-              >
-                Laundry
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                selectedIds.forEach((id) => deleteItem(id));
+                setSelectedIds([]);
+                setSelectMode(false);
+              }}
+              className="px-3.5 py-1 rounded-full bg-[#b42318] text-white text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Delete Selected
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -446,7 +386,6 @@ export default function WardrobePage() {
                 key={item.id}
                 item={item}
                 index={idx}
-                currency={profile.currency}
                 compact={compact}
                 selectable={selectMode}
                 selected={selectedIds.includes(item.id)}
@@ -458,18 +397,22 @@ export default function WardrobePage() {
         </motion.div>
       ) : (
         <div className="rounded-[28px] bg-[var(--bg-surface)] border border-dashed border-[var(--line-strong)] p-12 text-center space-y-3">
-          <p className="font-display text-[20px] font-semibold">No matching pieces</p>
+          <p className="font-display text-[20px] font-semibold">
+            {items.length === 0 ? "No clothes added yet" : "No matching pieces"}
+          </p>
           <div className="flex items-center justify-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="h-10 px-4 rounded-full bg-[var(--bg-studio)] text-[13px] font-medium cursor-pointer"
-            >
-              Reset Filters
-            </button>
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="h-10 px-4 rounded-full bg-[var(--bg-studio)] text-[13px] font-medium cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
             <Link
               href="/wardrobe/add"
-              className="h-10 px-4 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium inline-flex items-center gap-1.5"
+              className="h-10 px-5 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium inline-flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4 text-[var(--volt)]" />
               Add Piece

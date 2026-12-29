@@ -15,14 +15,13 @@ import { useWardrobe } from "@/lib/store";
 import { processUploadedImage } from "@/lib/color-extract";
 import { evaluateShoppingItem } from "@/lib/stylist-engine";
 import { CATEGORIES, type Category } from "@/lib/types";
-import { cn, formatMoney } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { PageTransition } from "@/components/MotionPrimitives";
 
 export default function ShopCheckPage() {
   const {
     items,
     wishlist,
-    profile,
     addWishlistItem,
     deleteWishlistItem,
     addItem,
@@ -37,7 +36,6 @@ export default function ShopCheckPage() {
   const [primaryColor, setPrimaryColor] = useState("Espresso Brown");
   const [colorHex, setColorHex] = useState("#4D372B");
   const [brand, setBrand] = useState("");
-  const [price, setPrice] = useState("");
 
   const evaluation = useMemo(() => {
     return evaluateShoppingItem(
@@ -69,7 +67,7 @@ export default function ShopCheckPage() {
       primaryColor,
       colorHex,
       brand: brand.trim(),
-      price: Number(price) || 0,
+      price: 0,
       compatibilityScore: evaluation.score,
       matchingItemIds: evaluation.matchingItems.map((m) => m.id),
       notes: evaluation.verdict,
@@ -158,20 +156,12 @@ export default function ShopCheckPage() {
               />
             </div>
             <input
-              type="number"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              placeholder={`Price (${profile.currency})`}
+              value={brand}
+              onChange={(e) => setBrand(e.target.value)}
+              placeholder="Brand (optional)"
               className="h-11 px-3 rounded-2xl bg-[var(--bg-studio)] text-[12px]"
             />
           </div>
-
-          <input
-            value={brand}
-            onChange={(e) => setBrand(e.target.value)}
-            placeholder="Brand (optional)"
-            className="w-full h-10 px-4 rounded-2xl bg-[var(--bg-studio)] text-[12px]"
-          />
 
           <button
             type="button"
@@ -284,7 +274,7 @@ export default function ShopCheckPage() {
                   </div>
                   <p className="text-[13px] font-semibold truncate">{w.name}</p>
                   <p className="font-mono text-[10px] text-[var(--ink-muted)]">
-                    {w.price > 0 ? formatMoney(w.price, profile.currency) : w.primaryColor}
+                    {w.brand || w.primaryColor}
                   </p>
                   <button
                     type="button"

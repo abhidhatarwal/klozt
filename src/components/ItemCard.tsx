@@ -4,13 +4,12 @@ import React from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Check, Heart } from "lucide-react";
-import { STATUS_META, type WardrobeItem } from "@/lib/types";
-import { cn, costPerWear, formatMoney } from "@/lib/utils";
+import type { WardrobeItem } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { editorialEase } from "./MotionPrimitives";
 
 interface ItemCardProps {
   item: WardrobeItem;
-  currency?: "INR" | "USD" | "EUR" | "GBP";
   index?: number;
   selectable?: boolean;
   selected?: boolean;
@@ -21,7 +20,6 @@ interface ItemCardProps {
 
 export function ItemCard({
   item,
-  currency = "USD",
   index = 0,
   selectable = false,
   selected = false,
@@ -29,9 +27,6 @@ export function ItemCard({
   onToggleFavorite,
   compact = false,
 }: ItemCardProps) {
-  const status = STATUS_META[item.status];
-  const cpw = costPerWear(item.price, item.wearCount);
-
   const cardInner = (
     <motion.div
       layout
@@ -55,12 +50,11 @@ export function ItemCard({
           className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
         />
 
-        {/* Top Left Archival Label */}
-        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-white/85 backdrop-blur-sm border border-black/5 font-mono text-[10px] tracking-[0.04em] text-[var(--ink-muted)]">
+        {/* Archival Code Label */}
+        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-white/85 backdrop-blur-sm border border-black/5 font-mono text-[10px] tracking-[0.04em] text-[#6f6a63]">
           {item.code}
         </span>
 
-        {/* Status Dot / Select Checkbox */}
         {selectable ? (
           <button
             type="button"
@@ -72,7 +66,7 @@ export function ItemCard({
             className={cn(
               "absolute top-2.5 right-2.5 w-6 h-6 rounded-full border flex items-center justify-center transition-all",
               selected
-                ? "bg-[var(--ink)] border-[var(--ink)] text-[var(--volt)] scale-105"
+                ? "bg-[#111110] border-[#111110] text-[var(--volt)] scale-105"
                 : "bg-white/90 border-black/15 text-transparent"
             )}
             aria-label="Select item"
@@ -93,21 +87,16 @@ export function ItemCard({
             <Heart
               className={cn(
                 "w-3.5 h-3.5 transition-colors",
-                item.favorite ? "fill-[var(--ink)] text-[var(--ink)]" : "text-[var(--ink-muted)]"
+                item.favorite ? "fill-[#111110] text-[#111110]" : "text-[#6f6a63]"
               )}
               strokeWidth={2}
             />
           </button>
         )}
 
-        {/* Laundry Badge */}
-        {item.status !== "clean" && (
-          <span
-            style={{ backgroundColor: status.bg, color: status.ink }}
-            className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] font-medium flex items-center gap-1 shadow-sm"
-          >
-            <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: status.dot }} />
-            {status.label}
+        {item.lentTo && (
+          <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[var(--volt)] text-[#111110] text-[10px] font-medium shadow-sm">
+            Lent · {item.lentTo}
           </span>
         )}
       </div>
@@ -126,11 +115,7 @@ export function ItemCard({
         </div>
         <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[var(--ink-muted)]">
           <span className="truncate">{item.brand || item.subcategory}</span>
-          {item.price > 0 ? (
-            <span className="shrink-0">{formatMoney(cpw, currency)}/w</span>
-          ) : (
-            <span className="shrink-0">{item.wearCount}w</span>
-          )}
+          <span className="shrink-0">{item.wearCount}w</span>
         </div>
       </div>
     </motion.div>

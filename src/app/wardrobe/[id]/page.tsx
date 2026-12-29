@@ -16,13 +16,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
-import {
-  DEFAULT_COLLECTIONS,
-  DEFAULT_LAUNDRY_LIMIT,
-  STATUS_META,
-  type ItemStatus,
-} from "@/lib/types";
-import { cn, costPerWear, formatMoney, formatShortDate } from "@/lib/utils";
+import { DEFAULT_COLLECTIONS } from "@/lib/types";
+import { cn, formatShortDate } from "@/lib/utils";
 import { PageTransition, springSnappy } from "@/components/MotionPrimitives";
 import { OutfitCollage } from "@/components/OutfitCollage";
 
@@ -35,7 +30,6 @@ export default function ItemDetailPage() {
     profile,
     updateItem,
     deleteItem,
-    setItemStatus,
     toggleItemFavorite,
     logWearItem,
     showToast,
@@ -46,12 +40,8 @@ export default function ItemDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [draftBrand, setDraftBrand] = useState("");
-  const [draftPrice, setDraftPrice] = useState("");
   const [draftNotes, setDraftNotes] = useState("");
-  const [draftCare, setDraftCare] = useState("");
-  const [draftLimit, setDraftLimit] = useState("3");
   const [lentName, setLentName] = useState("");
-  const [resaleInput, setResaleInput] = useState("");
 
   const relatedOutfits = useMemo(() => {
     if (!item) return [];
@@ -73,20 +63,12 @@ export default function ItemDetailPage() {
     );
   }
 
-  const limit =
-    item.maxWearsBeforeLaundry ?? DEFAULT_LAUNDRY_LIMIT[item.category] ?? 3;
-  const sinceWash = item.wearsSinceWash ?? 0;
-  const netPrice = Math.max(0, (item.price || 0) - (item.resalePrice || 0));
-  const cpw = costPerWear(netPrice, item.wearCount);
   const allCollections = profile.customCollections ?? DEFAULT_COLLECTIONS;
 
   const startEdit = () => {
     setDraftName(item.name);
     setDraftBrand(item.brand);
-    setDraftPrice(String(item.price || ""));
     setDraftNotes(item.notes);
-    setDraftCare(item.careNotes || "");
-    setDraftLimit(String(limit));
     setEditing(true);
   };
 
@@ -94,10 +76,7 @@ export default function ItemDetailPage() {
     updateItem(item.id, {
       name: draftName.trim() || item.name,
       brand: draftBrand.trim(),
-      price: Number(draftPrice) || 0,
       notes: draftNotes.trim(),
-      careNotes: draftCare.trim(),
-      maxWearsBeforeLaundry: Math.max(1, Number(draftLimit) || limit),
     });
     setEditing(false);
     showToast("Saved changes");
@@ -149,17 +128,13 @@ export default function ItemDetailPage() {
           transition={springSnappy}
           className="md:col-span-6 relative aspect-square rounded-[32px] bg-[var(--bg-studio)] border border-[var(--line)] overflow-hidden"
         >
-          <img
-            src={item.imageUrl}
-            alt={item.name}
-            className="w-full h-full object-cover"
-          />
+          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
           <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-white/88 backdrop-blur-sm border border-black/5 font-mono text-[11px] text-[#6f6a63]">
             {item.code}
           </span>
           {item.archived && (
             <span className="absolute bottom-4 left-4 px-3 py-1 rounded-full bg-[#111110] text-[var(--volt)] font-mono text-[10px] uppercase">
-              Archived · {item.archiveReason || "Retired"}
+              Archived
             </span>
           )}
           {item.lentTo && (
@@ -184,39 +159,17 @@ export default function ItemDetailPage() {
                   onChange={(e) => setDraftName(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl bg-[var(--bg-studio)] text-[14px] font-medium"
                 />
-                <div className="grid grid-cols-3 gap-2">
-                  <input
-                    value={draftBrand}
-                    onChange={(e) => setDraftBrand(e.target.value)}
-                    placeholder="Brand"
-                    className="h-10 px-3 rounded-xl bg-[var(--bg-studio)] text-[12px]"
-                  />
-                  <input
-                    type="number"
-                    value={draftPrice}
-                    onChange={(e) => setDraftPrice(e.target.value)}
-                    placeholder="Price"
-                    className="h-10 px-3 rounded-xl bg-[var(--bg-studio)] text-[12px]"
-                  />
-                  <input
-                    type="number"
-                    value={draftLimit}
-                    onChange={(e) => setDraftLimit(e.target.value)}
-                    placeholder="Wash limit"
-                    className="h-10 px-3 rounded-xl bg-[var(--bg-studio)] text-[12px]"
-                  />
-                </div>
                 <input
-                  value={draftCare}
-                  onChange={(e) => setDraftCare(e.target.value)}
-                  placeholder="Care notes (e.g. cold wash)"
-                  className="w-full h-10 px-3 rounded-xl bg-[var(--bg-studio)] text-[12px]"
+                  value={draftBrand}
+                  onChange={(e) => setDraftBrand(e.target.value)}
+                  placeholder="Brand"
+                  className="w-full h-10 px-3 rounded-xl bg-[var(--bg-studio)] text-[13px]"
                 />
                 <textarea
                   rows={2}
                   value={draftNotes}
                   onChange={(e) => setDraftNotes(e.target.value)}
-                  placeholder="Styling notes..."
+                  placeholder="Notes..."
                   className="w-full p-3 rounded-xl bg-[var(--bg-studio)] text-[13px] resize-none"
                 />
                 <div className="flex gap-2">
@@ -244,7 +197,6 @@ export default function ItemDetailPage() {
             )}
           </div>
 
-          {/* Primary Actions */}
           <div className="flex flex-wrap gap-2">
             <motion.button
               whileTap={{ scale: 0.95 }}
@@ -263,80 +215,57 @@ export default function ItemDetailPage() {
             </Link>
           </div>
 
-          {/* Status & Smart Laundry Rule */}
-          <div className="rounded-[24px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-                Care & Laundry Status
-              </p>
-              {limit < 50 && (
-                <span className="font-mono text-[10px] text-[var(--ink-subtle)]">
-                  {sinceWash}/{limit} wears since wash
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {(["clean", "laundry", "dry_clean"] as ItemStatus[]).map((st) => {
-                const m = STATUS_META[st];
-                const active = item.status === st;
-                return (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setItemStatus(item.id, st)}
-                    className={cn(
-                      "px-3.5 py-1.5 rounded-full text-[12px] font-medium flex items-center gap-2 border cursor-pointer",
-                      active
-                        ? "border-[var(--ink)] bg-[var(--bg-surface)]"
-                        : "border-transparent bg-[var(--bg-studio)] text-[var(--ink-muted)]"
-                    )}
-                  >
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: m.dot }} />
-                    {m.label}
-                  </button>
-                );
-              })}
-            </div>
-            {limit < 50 && (
-              <div className="h-1.5 rounded-full bg-[var(--bg-studio)] overflow-hidden">
-                <div
-                  className={cn(
-                    "h-full rounded-full transition-all",
-                    sinceWash >= limit ? "bg-[#d97706]" : "bg-[var(--ink)]"
-                  )}
-                  style={{ width: `${Math.min(100, (sinceWash / limit) * 100)}%` }}
-                />
-              </div>
-            )}
-            {item.careNotes && (
-              <p className="text-[12px] text-[var(--ink-muted)]">{item.careNotes}</p>
-            )}
-          </div>
-
-          {/* Metrics */}
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[var(--line)] p-3.5">
+          {/* Metrics (NO money) */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[var(--line)] p-4">
               <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">Wears</p>
-              <p className="font-display text-[24px] font-semibold mt-1">{item.wearCount}</p>
+              <p className="font-display text-[26px] font-semibold mt-1">{item.wearCount}</p>
             </div>
-            <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[var(--line)] p-3.5">
-              <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">Cost/Wear</p>
-              <p className="font-display text-[24px] font-semibold mt-1">
-                {item.price > 0 ? formatMoney(cpw, profile.currency) : "—"}
-              </p>
-            </div>
-            <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[var(--line)] p-3.5">
+            <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[var(--line)] p-4">
               <p className="font-mono text-[10px] uppercase text-[var(--ink-muted)]">Last Worn</p>
-              <p className="font-display text-[17px] font-semibold mt-2">
+              <p className="font-display text-[20px] font-semibold mt-1.5">
                 {formatShortDate(item.lastWornAt)}
               </p>
             </div>
           </div>
 
+          {/* Details */}
+          <div className="rounded-[24px] bg-[var(--bg-surface)] border border-[var(--line)] divide-y divide-[var(--line)]">
+            {[
+              {
+                label: "Color",
+                value: (
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      className="w-3.5 h-3.5 rounded-full border border-black/15"
+                      style={{ backgroundColor: item.colorHex }}
+                    />
+                    {item.primaryColor}
+                  </span>
+                ),
+              },
+              { label: "Fabric", value: item.fabric },
+              { label: "Pattern", value: item.pattern },
+              { label: "Size", value: item.size },
+              { label: "Seasons", value: item.seasons.join(", ") },
+              { label: "Occasions", value: item.occasions.join(", ") },
+            ].map((row) => (
+              <div
+                key={row.label}
+                className="px-4 py-3 flex items-center justify-between gap-4 text-[13px]"
+              >
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                  {row.label}
+                </span>
+                <span className="font-medium capitalize text-right">{row.value}</span>
+              </div>
+            ))}
+          </div>
+
           {/* Collections */}
           <div className="space-y-2">
             <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
-              Collections / Capsules
+              Collections
             </p>
             <div className="flex flex-wrap gap-1.5">
               {allCollections.map((col) => {
@@ -364,7 +293,7 @@ export default function ItemDetailPage() {
           <div className="rounded-[22px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 space-y-2.5">
             <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
               <UserCheck className="w-3.5 h-3.5" />
-              Borrow / Lend Tracker
+              Borrow / Lend
             </div>
             {item.lentTo ? (
               <div className="flex items-center justify-between gap-2">
@@ -410,69 +339,23 @@ export default function ItemDetailPage() {
             )}
           </div>
 
-          {/* Archive / Resell */}
-          <div className="rounded-[22px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 space-y-2.5">
-            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+          {/* Archive */}
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                updateItem(item.id, {
+                  archived: !item.archived,
+                  archiveReason: item.archived ? null : "retired",
+                });
+                showToast(item.archived ? "Restored to closet" : "Archived piece");
+              }}
+              className="h-9 px-4 rounded-full bg-[var(--bg-studio)] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            >
               <Archive className="w-3.5 h-3.5" />
-              Archive / Resell
-            </div>
-            {item.archived ? (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] text-[var(--ink-muted)]">
-                  {item.archiveReason === "sold"
-                    ? `Sold for ${formatMoney(item.resalePrice || 0, profile.currency)}`
-                    : `Marked ${item.archiveReason}`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateItem(item.id, { archived: false, archiveReason: null });
-                    showToast("Restored to active closet", "volt");
-                  }}
-                  className="px-3 py-1 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[11px] font-medium cursor-pointer"
-                >
-                  Restore
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="number"
-                  value={resaleInput}
-                  onChange={(e) => setResaleInput(e.target.value)}
-                  placeholder={`Sale price (${profile.currency})`}
-                  className="w-36 h-9 px-3 rounded-full bg-[var(--bg-studio)] text-[12px]"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateItem(item.id, {
-                      archived: true,
-                      archiveReason: "sold",
-                      resalePrice: Number(resaleInput) || 0,
-                    });
-                    showToast("Moved to archive as sold");
-                  }}
-                  className="px-3 h-9 rounded-full bg-[var(--bg-studio)] text-[12px] font-medium cursor-pointer"
-                >
-                  Mark Sold
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateItem(item.id, { archived: true, archiveReason: "donated" });
-                    showToast("Moved to archive as donated");
-                  }}
-                  className="px-3 h-9 rounded-full bg-[var(--bg-studio)] text-[12px] font-medium cursor-pointer"
-                >
-                  Donated
-                </button>
-              </div>
-            )}
-          </div>
+              {item.archived ? "Restore to Closet" : "Archive"}
+            </button>
 
-          {/* Delete */}
-          <div className="pt-1">
             {confirmDelete ? (
               <div className="flex items-center gap-2">
                 <button
@@ -500,7 +383,7 @@ export default function ItemDetailPage() {
                 className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-subtle)] hover:text-[#b42318] cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Remove permanently
+                Delete
               </button>
             )}
           </div>
