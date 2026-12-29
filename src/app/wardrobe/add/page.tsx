@@ -10,16 +10,15 @@ import {
   Camera,
   Check,
   Link2,
-  Scissors,
   Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
 import { processUploadedImage } from "@/lib/color-extract";
-import { createStudioCutout } from "@/lib/background-remove";
 import {
   extractIndividualGarments,
+  generateStudioPhotoForPiece,
   readHighResDataUrl,
   type ExtractedGarmentDraft,
 } from "@/lib/garment-crop";
@@ -138,20 +137,45 @@ export default function AddItemPage() {
     }
   };
 
-  const handleCleanPieceBg = async (draft: ExtractedGarmentDraft) => {
+  const handleRetryStudioPiece = async (draft: ExtractedGarmentDraft) => {
     setCleaningId(draft.id);
     try {
-      const cleaned = await createStudioCutout(draft.cropUrl);
-      setExtracted((prev) =>
-        prev.map((x) => (x.id === draft.id ? { ...x, imageUrl: cleaned } : x))
-      );
-      showToast(`Cleaned ${draft.name}!`, "volt");
-    } catch {
-      showToast("Could not isolate background on this crop");
+      const fl = await generateStudioPhotoForPiece({
+        referenceUrl: draft.cropUrl,
+        name: draft.name,
+        primaryColor: draft.primaryColor,
+        subcategory: draft.subcategory,
+        visualDescription: draft.visualDescription,
+      });
+      if (fl.ok && fl.imageUrl) {
+        setExtracted((prev) =>
+          prev.map((x) =>
+            x.id === draft.id
+              ? {
+                  ...x,
+                  imageUrl: fl.imageUrl!,
+                  studioGenerated: true,
+                  studioError: undefined,
+                  selected: true,
+                }
+              : x
+          )
+        );
+        showToast(`Generated studio photo for ${draft.name}!`, "volt");
+      } else if (fl.reason === "quota_exceeded") {
+        showToast("Image generation quota is 0 on free tier — enable billing first.");
+      } else {
+        showToast("Could not generate studio photo yet — try again.");
+      }
     } finally {
       setCleaningId(null);
     }
   };
+
+  const quotaBlocked = useMemo(
+    () => extracted.some((d) => d.studioError === "quota_exceeded"),
+    [extracted]
+  );
 
   const handleSaveExtracted = () => {
     if (!selectedExtracted.length) return;
@@ -628,7 +652,9 @@ export default function AddItemPage() {
                       {extracted.length === 1 ? "Piece" : "Pieces"}
                     </h2>
                     <p className="text-[12px] text-[var(--ink-muted)]">
-                      Uncheck anything you don&apos;t want to save or edit names before saving.
+                      {quotaBlocked
+                        ? "Each garment is analyzed — enable image generation billing to create fresh studio photos."
+                        : "Only the newly generated studio photos are saved to your closet."}
                     </p>
                   </div>
                   <button
@@ -642,6 +668,28 @@ export default function AddItemPage() {
                   </button>
                 </div>
 
+                {quotaBlocked && (
+                  <div className="rounded-[22px] bg-[var(--amber)] border border-[#825216]/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5 text-[13px] text-[var(--amber-ink)]">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold">Studio image generation needs billing enabled</p>
+                        <p className="text-[12px] opacity-85">
+                          Your current image API tier has 0 free image-gen quota, so no original photos were auto-selected. Enable billing on your Google AI Studio key (or add OpenAI) and tap Retry.
+                        </p>
+                      </div>
+                    </div>
+                    <a
+                      href="https://aistudio.google.com/rate-limit"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="self-start sm:self-auto px-4 py-2 rounded-full bg-[#111110] text-white text-[12px] font-medium whitespace-nowrap shrink-0"
+                    >
+                      Open AI Studio
+                    </a>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {extracted.map((draft) => (
                     <div
@@ -653,13 +701,28 @@ export default function AddItemPage() {
                           : "border-[var(--line)] opacity-55"
                       )}
                     >
-                      {/* Bright warm studio paper frame so black blazers pop */}
+                      {/* Bright warm studio paper frame — hides raw photo when studio gen is pending */}
                       <div className="relative aspect-square rounded-[18px] bg-[#F4F2EE] p-3 flex items-center justify-center overflow-hidden">
-                        <img
-                          src={draft.imageUrl}
-                          alt={draft.name}
-                          className="w-full h-full object-contain rounded-xl"
-                        />
+                        {draft.studioGenerated ? (
+                          <img
+                            src={draft.imageUrl}
+                            alt={draft.name}
+                            className="w-full h-full object-contain rounded-xl"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center text-center gap-2 p-4">
+                            <span
+                              className="w-12 h-12 rounded-full border-2 border-black/10 shadow-sm"
+                              style={{ backgroundColor: draft.colorHex }}
+                            />
+                            <p className="font-display text-[15px] font-semibold text-[#111110]">
+                              {draft.name}
+                            </p>
+                            <p className="text-[11px] text-[#6f6a63] line-clamp-2 max-w-[200px]">
+                              {draft.visualDescription || `${draft.primaryColor} ${draft.fabric} ${draft.subcategory}`}
+                            </p>
+                          </div>
+                        )}
 
                         <button
                           type="button"
@@ -682,18 +745,18 @@ export default function AddItemPage() {
                         </button>
 
                         {draft.studioGenerated ? (
-                          <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-[#111110] text-[var(--volt)] font-mono text-[9px] uppercase">
-                            Studio AI
+                          <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#111110] text-[var(--volt)] font-mono text-[9px] uppercase">
+                            Generated Studio
                           </span>
                         ) : (
                           <button
                             type="button"
                             disabled={cleaningId === draft.id}
-                            onClick={() => void handleCleanPieceBg(draft)}
-                            className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-full bg-white/92 hover:bg-white text-[#111110] border border-black/10 text-[10px] font-medium inline-flex items-center gap-1 shadow-sm cursor-pointer disabled:opacity-60"
+                            onClick={() => void handleRetryStudioPiece(draft)}
+                            className="absolute bottom-2.5 left-2.5 px-3 py-1 rounded-full bg-[#111110] text-[var(--volt)] text-[10px] font-medium inline-flex items-center gap-1 shadow-sm cursor-pointer disabled:opacity-60"
                           >
-                            <Scissors className="w-3 h-3" />
-                            {cleaningId === draft.id ? "Cleaning..." : "Clean BG"}
+                            <Sparkles className="w-3 h-3" />
+                            {cleaningId === draft.id ? "Generating..." : "Retry Studio"}
                           </button>
                         )}
                       </div>

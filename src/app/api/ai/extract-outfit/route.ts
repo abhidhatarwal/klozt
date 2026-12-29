@@ -11,10 +11,11 @@ export interface DetectedGarment {
   colorHex: string;
   pattern: string;
   fabric: string;
+  visualDescription: string;
   seasons: Season[];
   occasions: Occasion[];
   notes: string;
-  box_2d: [number, number, number, number]; // [ymin, xmin, ymax, xmax] normalized 0..1000
+  box_2d: [number, number, number, number];
 }
 
 const VALID_CATEGORIES = new Set<Category>([
@@ -47,10 +48,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Image data required." }, { status: 400 });
   }
 
-  const prompt = `You are a precision fashion catalog detector. Look at this photo (it may be a person wearing a layered outfit, a mirror selfie, or a clothing photo).
-Identify EVERY distinct individual clothing item, footwear, or fashion accessory worn or shown — DO NOT include the person's head/face, phone, or room background!
-If it is a layered outfit (e.g., blazer over a shirt with trousers and sneakers, OR a kurta over pajama with sandals), list EACH garment SEPARATELY as its own item!
-For each item, provide an accurate tight bounding box "box_2d": [ymin, xmin, ymax, xmax] normalized from 0 to 1000 covering ONLY that garment (never include the person's face above the collar!).
+  const prompt = `You are a precision fashion catalog detector. Look at this photo (person wearing a layered outfit, mirror selfie, or clothing item).
+Identify EVERY distinct individual clothing item, footwear, or fashion accessory — DO NOT include the person's head/face, phone, or room background!
+If it is a layered outfit (e.g., blazer over a shirt with trousers and sneakers, OR kurta over pajama with sandals), list EACH garment SEPARATELY!
+For each item, write a crisp, exact "visualDescription" (color shade, collar type, lapel/placket, button count/color, pocket style, plaid/stripe/embroidery pattern, sleeve & cuff style, fabric sheen/texture, fit, or shoe sole color/shape) so an image generator can faithfully recreate ONLY that garment as a standalone Myntra-style flat-lay product photo.
+Also provide "box_2d": [ymin, xmin, ymax, xmax] normalized 0..1000 covering ONLY that garment (never include the person's face above the collar!).
 
 Return ONLY strict raw JSON with NO markdown fences:
 {
@@ -59,11 +61,12 @@ Return ONLY strict raw JSON with NO markdown fences:
     {
       "name": "accurate concise name e.g. Black Tailored Blazer",
       "category": "top" | "bottom" | "outerwear" | "shoes" | "accessory" | "dress",
-      "subcategory": "e.g. Blazer, Button-Down Shirt, Kurta, Chinos, Jeans, Sneakers, Sandals, Watch",
+      "subcategory": "e.g. Blazer, Button-Down Shirt, Kurta, Chinos, Jeans, Sneakers, Sandals",
       "primaryColor": "2 words max matching the ACTUAL garment color (not the wall!)",
       "colorHex": "#RRGGBB matching the actual garment color",
       "pattern": "Solid | Plaid | Striped | Embroidered | Printed | Washed | Textured",
-      "fabric": "best guess e.g. Cotton, Linen, Wool Blend, Denim, Leather",
+      "fabric": "Cotton | Linen | Wool Blend | Denim | Leather | Nylon",
+      "visualDescription": "exact visual spec of this single piece for product studio re-generation",
       "seasons": ["spring"|"summer"|"autumn"|"winter"|"all"],
       "occasions": ["casual"|"work"|"street"|"date"|"party"|"gym"|"formal"],
       "notes": "1 crisp styling note",
@@ -98,6 +101,7 @@ Return ONLY strict raw JSON with NO markdown fences:
           : "#8A857D",
         pattern: String(it.pattern || "Solid"),
         fabric: String(it.fabric || "Cotton"),
+        visualDescription: String(it.visualDescription || "").slice(0, 360),
         seasons: Array.isArray(it.seasons) && it.seasons.length ? (it.seasons as Season[]) : ["all"],
         occasions: Array.isArray(it.occasions) && it.occasions.length ? (it.occasions as Occasion[]) : ["casual"],
         notes: String(it.notes || "").slice(0, 140),

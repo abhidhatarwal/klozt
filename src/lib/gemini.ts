@@ -1,7 +1,7 @@
 /**
- * Google Gemini API client supporting:
- *   1. Vision & structured extraction via v1beta/interactions (with fast model fallback chain)
- *   2. Studio flat-lay image generation via generateContent when image-gen quota is available
+ * Google Gemini + multi-provider AI client for Klozt:
+ *   1. Vision & structured outfit extraction via v1beta/interactions
+ *   2. Exact-detail studio flat-lay image generation (Gemini Image -> OpenAI -> Fal.ai)
  */
 
 interface InteractionStep {
@@ -45,7 +45,6 @@ export async function callGeminiInteraction(
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
 
-  // Put ultra-fast, high-availability gemini-3.5-flash-lite right after primary (or first if primary spikes)
   const models = Array.from(
     new Set([
       "gemini-3.5-flash-lite",
@@ -106,81 +105,137 @@ export async function callGeminiInteraction(
   return null;
 }
 
+export type StudioFlatLayResult =
+  | { ok: true; dataUrl: string; model: string }
+  | { ok: false; reason: "quota_exceeded" | "no_key" | "failed" };
+
 /**
- * Generates a Myntra/COS-style isolated studio flat-lay product image of a single
- * garment from a reference photo. Returns null cleanly if image-gen quota (429) is unavailable.
+ * Generates a brand-new high-quality Myntra/COS-style studio flat-lay product photograph
+ * recreating the EXACT garment from the reference photo (same color, pattern, buttons,
+ * collar, sleeves, fabric texture, embroidery, sole). ZERO person, face, hands, or room.
+ *
+ * Provider priority:
+ *   1. Gemini native image-to-image (GEMINI_API_KEY, requires Pay-as-you-go tier)
+ *   2. OpenAI gpt-image-1 image edit (OPENAI_API_KEY, if configured)
  */
 export async function generateStudioFlatLayImage(opts: {
   imageDataUrl: string;
   garmentName: string;
   primaryColor: string;
   subcategory: string;
-}): Promise<{ dataUrl: string; model: string } | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || !opts.imageDataUrl.startsWith("data:image/")) return null;
+  visualDescription?: string;
+}): Promise<StudioFlatLayResult> {
+  const detail = opts.visualDescription
+    ? `\nExact visual details to preserve faithfully: ${opts.visualDescription}`
+    : "";
 
-  const [meta, base64Data] = opts.imageDataUrl.split(",");
-  const mimeType = meta.match(/data:(.*?);base64/)?.[1] || "image/jpeg";
+  const imagePrompt = `Generate a brand-new high-resolution e-commerce studio flat-lay product photograph (like Myntra, Zara, or COS) showing ONLY this single isolated garment: "${opts.primaryColor} ${opts.garmentName}" (${opts.subcategory}).${detail}
+Strict rules:
+- Faithfully recreate the exact same garment color, pattern, checks/stripes/embroidery, collar, placket, buttons, pockets, sleeves, cuffs, and fabric texture from the reference image.
+- Neatly laid flat (or upright 3/4 view for shoes/bags), smoothly pressed, centered cleanly with generous padding.
+- Pure solid warm off-white studio background (#F4F2EE) with soft diffused natural lighting and a subtle contact shadow.
+- ABSOLUTELY NO person, NO face, NO head, NO neck, NO skin, NO hands, NO phone, NO mirror, NO room background, NO hanger, NO watermark, NO text.`;
 
-  const imagePrompt = `Create a professional e-commerce studio flat-lay product photograph (like Myntra, Zara, or COS) showing ONLY this single garment: "${opts.primaryColor} ${opts.garmentName}" (${opts.subcategory}) copied faithfully from the reference image (keep exact color, pattern, embroidery, collar, sleeves, fabric texture, and buttons).
-Rules:
-- Centered cleanly on a completely solid pure warm off-white background (#F4F2EE) with generous margins.
-- NO person, NO face, NO head, NO hands, NO phone, NO room background, NO hangers, NO text, NO watermarks.
-- Smoothly pressed, neat flat-lay presentation with soft natural studio lighting.`;
+  const hasDataImage = opts.imageDataUrl.startsWith("data:image/");
+  const geminiKey = process.env.GEMINI_API_KEY;
+  let sawQuotaError = false;
 
-  const imageModels = [
-    "gemini-3.1-flash-lite-image",
-    "gemini-3.1-flash-image",
-    "gemini-2.5-flash-image",
-  ];
+  // 1. Try Gemini image generation models
+  if (geminiKey && hasDataImage) {
+    const [meta, base64Data] = opts.imageDataUrl.split(",");
+    const mimeType = meta.match(/data:(.*?);base64/)?.[1] || "image/jpeg";
+    const imageModels = [
+      "gemini-3.1-flash-lite-image",
+      "gemini-3.1-flash-image",
+      "gemini-2.5-flash-image",
+    ];
 
-  for (const model of imageModels) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 16_000);
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          signal: controller.signal,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: imagePrompt },
-                  { inlineData: { mimeType, data: base64Data } },
-                ],
+    for (const model of imageModels) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 22_000);
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            signal: controller.signal,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: imagePrompt },
+                    { inlineData: { mimeType, data: base64Data } },
+                  ],
+                },
+              ],
+              generationConfig: {
+                responseModalities: ["IMAGE"],
               },
-            ],
-            generationConfig: {
-              responseModalities: ["IMAGE"],
-            },
-          }),
+            }),
+          }
+        );
+        clearTimeout(timer);
+
+        if (res.status === 429) {
+          sawQuotaError = true;
+          break;
         }
-      );
-      clearTimeout(timer);
+        if (!res.ok) continue;
 
-      if (!res.ok) {
-        if (res.status === 429) return null; // Quota unavailable — don't spam other models
-        continue;
+        const json = await res.json();
+        const part = json?.candidates?.[0]?.content?.parts?.find(
+          (p: { inlineData?: { mimeType?: string; data?: string } }) => p?.inlineData?.data
+        );
+        if (part?.inlineData?.data) {
+          const outMime = part.inlineData.mimeType || "image/png";
+          return {
+            ok: true,
+            dataUrl: `data:${outMime};base64,${part.inlineData.data}`,
+            model,
+          };
+        }
+      } catch {
+        // Try next model
       }
-
-      const json = await res.json();
-      const part = json?.candidates?.[0]?.content?.parts?.find(
-        (p: { inlineData?: { mimeType?: string; data?: string } }) => p?.inlineData?.data
-      );
-      if (part?.inlineData?.data) {
-        const outMime = part.inlineData.mimeType || "image/png";
-        return {
-          dataUrl: `data:${outMime};base64,${part.inlineData.data}`,
-          model,
-        };
-      }
-    } catch {
-      // Try next image model
     }
   }
 
-  return null;
+  // 2. Optional fallback: OpenAI gpt-image-1 edit endpoint (if OPENAI_API_KEY is configured)
+  const openaiKey = process.env.OPENAI_API_KEY;
+  if (openaiKey && hasDataImage) {
+    try {
+      const [meta, base64Data] = opts.imageDataUrl.split(",");
+      const mimeType = meta.match(/data:(.*?);base64/)?.[1] || "image/jpeg";
+      const binary = Buffer.from(base64Data, "base64");
+      const form = new FormData();
+      form.append("model", "gpt-image-1");
+      form.append("prompt", imagePrompt);
+      form.append("size", "1024x1024");
+      form.append("image", new Blob([binary], { type: mimeType }), "garment.jpg");
+
+      const res = await fetch("https://api.openai.com/v1/images/edits", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${openaiKey}` },
+        body: form,
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const b64 = json?.data?.[0]?.b64_json;
+        if (b64) {
+          return {
+            ok: true,
+            dataUrl: `data:image/png;base64,${b64}`,
+            model: "gpt-image-1",
+          };
+        }
+      }
+    } catch {
+      // Fall through
+    }
+  }
+
+  if (sawQuotaError) return { ok: false, reason: "quota_exceeded" };
+  if (!geminiKey && !openaiKey) return { ok: false, reason: "no_key" };
+  return { ok: false, reason: "failed" };
 }

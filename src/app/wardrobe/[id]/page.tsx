@@ -20,6 +20,7 @@ import { useWardrobe } from "@/lib/store";
 import { createStudioCutout } from "@/lib/background-remove";
 import {
   extractIndividualGarments,
+  generateStudioPhotoForPiece,
   type ExtractedGarmentDraft,
 } from "@/lib/garment-crop";
 import { DEFAULT_COLLECTIONS } from "@/lib/types";
@@ -79,11 +80,25 @@ export default function ItemDetailPage() {
     if (!item) return;
     setCleaningBg(true);
     try {
-      const studioUrl = await createStudioCutout(item.imageUrl);
-      updateItem(item.id, { imageUrl: studioUrl });
-      showToast("Cleaned background to studio shot!", "volt");
+      const fl = await generateStudioPhotoForPiece({
+        referenceUrl: item.imageUrl,
+        name: item.name,
+        primaryColor: item.primaryColor,
+        subcategory: item.subcategory,
+        visualDescription: item.notes,
+      });
+      if (fl.ok && fl.imageUrl) {
+        updateItem(item.id, { imageUrl: fl.imageUrl });
+        showToast("Replaced with new AI studio photo!", "volt");
+      } else if (fl.reason === "quota_exceeded") {
+        showToast("Enable image billing on Google AI Studio to generate studio photos.");
+      } else {
+        const studioUrl = await createStudioCutout(item.imageUrl);
+        updateItem(item.id, { imageUrl: studioUrl });
+        showToast("Cleaned background!", "volt");
+      }
     } catch {
-      showToast("Could not remove background on this photo");
+      showToast("Could not generate studio photo");
     } finally {
       setCleaningBg(false);
     }
@@ -195,7 +210,7 @@ export default function ItemDetailPage() {
               className="h-8 px-3 rounded-full bg-white/92 hover:bg-white border border-black/10 text-[11px] font-medium text-[#111110] inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
             >
               <Scissors className="w-3.5 h-3.5" />
-              {cleaningBg ? "Cleaning..." : "Clean BG"}
+              {cleaningBg ? "Generating..." : "Studio Photo"}
             </button>
           </div>
           {item.archived && (

@@ -13,6 +13,7 @@ export async function POST(req: NextRequest) {
   const garmentName: string = body.name || "Garment";
   const primaryColor: string = body.primaryColor || "";
   const subcategory: string = body.subcategory || "Clothing";
+  const visualDescription: string = body.visualDescription || "";
 
   if (!imageUrl.startsWith("data:image/")) {
     return NextResponse.json({ ok: false, reason: "invalid_image" }, { status: 400 });
@@ -23,10 +24,11 @@ export async function POST(req: NextRequest) {
     garmentName,
     primaryColor,
     subcategory,
+    visualDescription,
   });
 
-  if (!result) {
-    return NextResponse.json({ ok: false, reason: "unavailable" });
+  if (!result.ok) {
+    return NextResponse.json({ ok: false, reason: result.reason });
   }
 
   return NextResponse.json({

@@ -8,6 +8,8 @@ export interface ExtractedGarmentDraft {
   imageUrl: string;
   cropUrl: string;
   studioGenerated: boolean;
+  studioError?: "quota_exceeded" | "no_key" | "failed";
+  visualDescription?: string;
   name: string;
   category: Category;
   subcategory: string;
@@ -30,10 +32,25 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+async function ensureDataUrl(src: string): Promise<string> {
+  if (src.startsWith("data:image/")) return src;
+  const img = await loadImage(src);
+  const MAX = 1400;
+  const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  if (!ctx) return src;
+  ctx.drawImage(img, 0, 0, w, h);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+
 /**
- * Crops a single garment tightly using Gemini's normalized [ymin, xmin, ymax, xmax]
- * (0..1000) bounding box and frames it cleanly at high resolution (900px) onto a
- * warm studio off-white card canvas (#F4F2EE).
+ * Crops the detected garment tightly to send as a faithful visual reference
+ * to the studio flat-lay generator (never saved if studio generation succeeds).
  */
 export async function cropGarmentBox(
   sourceDataUrl: string,
@@ -47,7 +64,6 @@ export async function cropGarmentBox(
   const rawW = ((xmax - xmin) / 1000) * img.width;
   const rawH = ((ymax - ymin) / 1000) * img.height;
 
-  // Small 3% breathing margin around garment edges (clamped to image bounds)
   const padX = rawW * 0.03;
   const padY = rawH * 0.03;
   const sx = Math.max(0, Math.round(rawX - padX));
@@ -55,7 +71,6 @@ export async function cropGarmentBox(
   const sw = Math.max(1, Math.min(img.width - sx, Math.round(rawW + padX * 2)));
   const sh = Math.max(1, Math.min(img.height - sy, Math.round(rawH + padY * 2)));
 
-  // High-res 900x900 square canvas matching Myntra / COS studio catalog proportions
   const OUT = 900;
   const PAD = 56;
   const avail = OUT - PAD * 2;
@@ -73,37 +88,11 @@ export async function cropGarmentBox(
 
   ctx.fillStyle = "#F4F2EE";
   ctx.fillRect(0, 0, OUT, OUT);
-
-  // Subtle shadow + crisp rounded framing for real-photo garment crops
-  ctx.save();
-  const r = 28;
-  ctx.beginPath();
-  ctx.moveTo(dx + r, dy);
-  ctx.arcTo(dx + dw, dy, dx + dw, dy + dh, r);
-  ctx.arcTo(dx + dw, dy + dh, dx, dy + dh, r);
-  ctx.arcTo(dx, dy + dh, dx, dy, r);
-  ctx.arcTo(dx, dy, dx + dw, dy, r);
-  ctx.closePath();
-  ctx.shadowColor = "rgba(17, 17, 16, 0.12)";
-  ctx.shadowBlur = 22;
-  ctx.shadowOffsetY = 10;
-  ctx.fillStyle = "#F4F2EE";
-  ctx.fill();
-  ctx.clip();
-
-  ctx.filter = "contrast(1.03) saturate(1.04)";
   ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
-  ctx.restore();
 
-  const webp = canvas.toDataURL("image/webp", 0.92);
-  return webp.startsWith("data:image/webp")
-    ? webp
-    : canvas.toDataURL("image/jpeg", 0.92);
+  return canvas.toDataURL("image/jpeg", 0.92);
 }
 
-/**
- * High-resolution image encoder (max 1600px) so cropped individual clothes stay razor-sharp.
- */
 export function readHighResDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -131,26 +120,41 @@ export function readHighResDataUrl(file: File): Promise<string> {
 }
 
 /**
- * Full pipeline: detects every individual garment in an outfit photo,
- * crops each piece cleanly at high resolution, and tries AI studio flat-lay
- * re-generation automatically if quota is available.
+ * Generates a brand-new studio flat-lay photo for a single garment reference.
  */
-async function ensureDataUrl(src: string): Promise<string> {
-  if (src.startsWith("data:image/")) return src;
-  const img = await loadImage(src);
-  const MAX = 1400;
-  const scale = Math.min(1, MAX / Math.max(img.width, img.height));
-  const w = Math.max(1, Math.round(img.width * scale));
-  const h = Math.max(1, Math.round(img.height * scale));
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d");
-  if (!ctx) return src;
-  ctx.drawImage(img, 0, 0, w, h);
-  return c.toDataURL("image/jpeg", 0.9);
+export async function generateStudioPhotoForPiece(piece: {
+  referenceUrl: string;
+  name: string;
+  primaryColor: string;
+  subcategory: string;
+  visualDescription?: string;
+}): Promise<{
+  ok: boolean;
+  imageUrl?: string;
+  reason?: "quota_exceeded" | "no_key" | "failed";
+}> {
+  const refDataUrl = await ensureDataUrl(piece.referenceUrl);
+  const res = await fetch("/api/ai/studio-flatlay", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      imageUrl: refDataUrl,
+      name: piece.name,
+      primaryColor: piece.primaryColor,
+      subcategory: piece.subcategory,
+      visualDescription: piece.visualDescription || "",
+    }),
+  });
+  if (!res.ok) return { ok: false, reason: "failed" };
+  return res.json();
 }
 
+/**
+ * Full extraction pipeline:
+ *   1. Detects EVERY separate clothing item in the photo + detailed visual spec
+ *   2. Crops each piece strictly as reference input (zero head/room)
+ *   3. Generates a brand-new studio flat-lay image of THAT garment (exact same details)
+ */
 export async function extractIndividualGarments(
   rawSourceUrl: string,
   onStatus?: (msg: string) => void
@@ -174,6 +178,7 @@ export async function extractIndividualGarments(
     colorHex: string;
     pattern: string;
     fabric: string;
+    visualDescription?: string;
     seasons: Season[];
     occasions: Occasion[];
     notes: string;
@@ -183,49 +188,49 @@ export async function extractIndividualGarments(
   if (!detected.length) return [];
 
   const drafts: ExtractedGarmentDraft[] = [];
-  let tryFlatLay = true;
+  let skipRemainingStudio: "quota_exceeded" | "no_key" | null = null;
 
   for (let i = 0; i < detected.length; i++) {
     const g = detected[i];
-    onStatus?.(`Extracting ${i + 1}/${detected.length}: ${g.name}...`);
+    onStatus?.(`Generating studio photo ${i + 1}/${detected.length}: ${g.name}...`);
     const cropUrl = await cropGarmentBox(sourceDataUrl, g.box_2d);
     let finalUrl = cropUrl;
     let studioGenerated = false;
+    let studioError: "quota_exceeded" | "no_key" | "failed" | undefined;
 
-    // Attempt true Myntra/COS studio flat-lay re-render via Gemini image model
-    if (tryFlatLay) {
+    if (skipRemainingStudio) {
+      studioError = skipRemainingStudio;
+    } else {
       try {
-        const flRes = await fetch("/api/ai/studio-flatlay", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            imageUrl: cropUrl,
-            name: g.name,
-            primaryColor: g.primaryColor,
-            subcategory: g.subcategory,
-          }),
+        const fl = await generateStudioPhotoForPiece({
+          referenceUrl: cropUrl,
+          name: g.name,
+          primaryColor: g.primaryColor,
+          subcategory: g.subcategory,
+          visualDescription: g.visualDescription,
         });
-        if (flRes.ok) {
-          const fl = await flRes.json();
-          if (fl.ok && fl.imageUrl) {
-            finalUrl = fl.imageUrl;
-            studioGenerated = true;
-          } else if (fl.reason === "unavailable") {
-            // Don't waste latency retrying remaining items if quota is hit
-            tryFlatLay = false;
+        if (fl.ok && fl.imageUrl) {
+          finalUrl = fl.imageUrl;
+          studioGenerated = true;
+        } else {
+          studioError = fl.reason || "failed";
+          if (fl.reason === "quota_exceeded" || fl.reason === "no_key") {
+            skipRemainingStudio = fl.reason;
           }
         }
       } catch {
-        tryFlatLay = false;
+        studioError = "failed";
       }
     }
 
     drafts.push({
       id: `ext-${Date.now()}-${i}`,
-      selected: true,
+      selected: studioGenerated,
       imageUrl: finalUrl,
       cropUrl,
       studioGenerated,
+      studioError,
+      visualDescription: g.visualDescription,
       name: g.name,
       category: g.category,
       subcategory: g.subcategory,
