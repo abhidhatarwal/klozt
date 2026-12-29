@@ -242,7 +242,61 @@ Strict rules:
     }
   }
 
+  // 3. Optional fallback: Hugging Face Inference Providers (HF_TOKEN)
+  const hfToken = process.env.HF_TOKEN;
+  if (hfToken) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 24_000);
+      const res = await fetch(
+        "https://router.huggingface.co/fal-ai/fal-ai/flux-kontext/dev",
+        {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${hfToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            prompt: imagePrompt,
+            ...(hasDataImage ? { image_url: opts.imageDataUrl } : {}),
+          }),
+        }
+      );
+      clearTimeout(timer);
+      if (res.status === 402 || res.status === 429) {
+        sawQuotaError = true;
+      } else if (res.ok) {
+        const ct = res.headers.get("content-type") || "";
+        if (ct.startsWith("image/")) {
+          const buf = Buffer.from(await res.arrayBuffer());
+          return {
+            ok: true,
+            dataUrl: `data:${ct.split(";")[0]};base64,${buf.toString("base64")}`,
+            model: "hf/flux-kontext-dev",
+          };
+        }
+        const json = await res.json();
+        const url = json?.images?.[0]?.url || json?.image?.url;
+        if (url) {
+          const imgRes = await fetch(url);
+          if (imgRes.ok) {
+            const imgCt = imgRes.headers.get("content-type") || "image/jpeg";
+            const buf = Buffer.from(await imgRes.arrayBuffer());
+            return {
+              ok: true,
+              dataUrl: `data:${imgCt.split(";")[0]};base64,${buf.toString("base64")}`,
+              model: "hf/flux-kontext-dev",
+            };
+          }
+        }
+      }
+    } catch {
+      // Fall through
+    }
+  }
+
   if (sawQuotaError) return { ok: false, reason: "quota_exceeded" };
-  if (!geminiKey && !openaiKey) return { ok: false, reason: "no_key" };
+  if (!geminiKey && !openaiKey && !hfToken) return { ok: false, reason: "no_key" };
   return { ok: false, reason: "failed" };
 }
