@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
   Heart,
   Layers,
   Move,
+  Send,
   Share2,
   Shuffle,
   Trash2,
@@ -279,6 +281,13 @@ export default function OutfitsPage() {
                         >
                           Wear Today
                         </button>
+                        <Link
+                          href={`/friends?share=${outfit.id}`}
+                          className="w-10 h-10 rounded-full bg-[var(--bg-studio)] flex items-center justify-center cursor-pointer"
+                          aria-label="Send to friend"
+                        >
+                          <Send className="w-4 h-4" />
+                        </Link>
                         <button
                           type="button"
                           onClick={() => setShareTarget(outfit)}

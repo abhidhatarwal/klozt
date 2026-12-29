@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { sanitizeUsername } from "@/lib/friends";
 import {
   COLOR_SEASONS,
   DEFAULT_COLLECTIONS,
@@ -102,6 +103,7 @@ export default function ProfilePage() {
   } = useWardrobe();
 
   const [name, setName] = useState(profile.name);
+  const [username, setUsername] = useState(profile.username ?? "");
   const [city, setCity] = useState(profile.city);
   const [newCollection, setNewCollection] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -111,8 +113,9 @@ export default function ProfilePage() {
 
   useEffect(() => {
     setName(profile.name);
+    setUsername(profile.username ?? "");
     setCity(profile.city);
-  }, [profile.name, profile.city]);
+  }, [profile.name, profile.username, profile.city]);
 
   const toggleVibe = (v: Vibe) => {
     const exists = profile.preferredVibes.includes(v);
@@ -128,7 +131,23 @@ export default function ProfilePage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextCity = city.trim() || "Mumbai";
-    updateProfile({ name: name.trim(), city: nextCity, onboardingDone: true });
+    const cleanHandle = sanitizeUsername(username);
+    updateProfile({
+      name: name.trim(),
+      username: cleanHandle || undefined,
+      city: nextCity,
+      onboardingDone: true,
+    });
+    const sb = getSupabaseClient();
+    if (sb && user && cleanHandle) {
+      const { error } = await sb
+        .from("profiles")
+        .upsert({ id: user.id, name: name.trim(), username: cleanHandle, city: nextCity });
+      if (error?.code === "23505") {
+        showToast("That @username is already taken");
+        return;
+      }
+    }
     await refreshWeather(nextCity);
     showToast("Profile updated", "volt");
   };
@@ -216,7 +235,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1.5">
             <label className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
               First Name
@@ -227,6 +246,21 @@ export default function ProfilePage() {
               placeholder="Your name"
               className="w-full h-11 px-4 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] text-[14px] focus:outline-none focus:border-[var(--ink)]"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+              @Username
+            </label>
+            <div className="flex items-center h-11 px-3.5 rounded-2xl bg-[var(--bg-studio)] border border-[var(--line)] focus-within:border-[var(--ink)]">
+              <span className="text-[var(--ink-subtle)] font-mono text-[13px] mr-1">@</span>
+              <input
+                value={username}
+                onChange={(e) => setUsername(sanitizeUsername(e.target.value))}
+                placeholder="yourhandle"
+                className="w-full bg-transparent text-[14px] focus:outline-none"
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">

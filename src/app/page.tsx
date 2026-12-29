@@ -15,9 +15,9 @@ import {
   RefreshCw,
   Share2,
   Shirt,
-  ShoppingBag,
   Sparkles,
   Sun,
+  Users,
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
 import { generateSmartOutfits } from "@/lib/stylist-engine";
@@ -299,7 +299,7 @@ export default function HomePage() {
                   sub: plannedLooks[0]?.event || "Calendar & pack",
                   icon: Calendar,
                 },
-                { href: "/check", label: "Style Check", sub: "Before you buy", icon: ShoppingBag },
+                { href: "/friends", label: "Friends", sub: "Share & match fits", icon: Users },
               ].map(({ href, label, sub, icon: Icon }) => (
                 <Link
                   key={href}
@@ -386,7 +386,7 @@ export default function HomePage() {
               { href: "/stylist", label: "AI Stylist", sub: "Swipe & style looks", icon: Sparkles },
               { href: "/outfits", label: "Moodboard", sub: "Drag & compose", icon: Layers },
               { href: "/plan", label: "Plan & Trips", sub: "Calendar & pack", icon: Calendar },
-              { href: "/check", label: "Style Check", sub: "Before you buy", icon: ShoppingBag },
+              { href: "/friends", label: "Friends", sub: "Share & match fits", icon: Users },
             ].map(({ href, label, sub, icon: Icon }) => (
               <Link
                 key={href}

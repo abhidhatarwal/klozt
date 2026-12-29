@@ -11,10 +11,10 @@ import {
   Layers,
   Moon,
   Shirt,
-  ShoppingBag,
   Sparkles,
   Sun,
   User,
+  Users,
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,7 @@ const DESKTOP_NAV = [
   { href: "/stylist", label: "Stylist", icon: Sparkles },
   { href: "/outfits", label: "Looks", icon: Layers },
   { href: "/plan", label: "Plan", icon: Calendar },
-  { href: "/check", label: "Check", icon: ShoppingBag },
+  { href: "/friends", label: "Friends", icon: Users },
   { href: "/insights", label: "Stats", icon: BarChart3 },
 ];
 
@@ -35,7 +35,7 @@ const MOBILE_NAV = [
   { href: "/", label: "Today", icon: Home },
   { href: "/wardrobe", label: "Closet", icon: Shirt },
   { href: "/stylist", label: "Stylist", icon: Sparkles },
-  { href: "/plan", label: "Plan", icon: Calendar },
+  { href: "/friends", label: "Friends", icon: Users },
   { href: "/insights", label: "Stats", icon: BarChart3 },
 ];
 

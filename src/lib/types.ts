@@ -165,6 +165,7 @@ export interface StyleFeedback {
 
 export interface UserProfile {
   name: string;
+  username?: string;
   city: string;
   currency: "INR" | "USD" | "EUR" | "GBP";
   tempUnit: "C" | "F";

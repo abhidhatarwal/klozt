@@ -86,9 +86,13 @@ export async function pushCloudState(
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     // 1. Profile
+    const cleanUsername = state.profile.username
+      ? state.profile.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "")
+      : null;
     const { error: profileErr } = await supabase.from("profiles").upsert({
       id: userId,
       name: state.profile.name,
+      username: cleanUsername || null,
       city: state.profile.city,
       currency: state.profile.currency,
       temp_unit: state.profile.tempUnit,
@@ -315,6 +319,7 @@ export async function pullCloudState(
     if (profRes.data) {
       data.profile = {
         name: profRes.data.name,
+        username: profRes.data.username ?? undefined,
         city: profRes.data.city,
         currency: profRes.data.currency,
         tempUnit: profRes.data.temp_unit,
