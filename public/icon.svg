@@ -11,7 +11,7 @@
   </defs>
   <rect width="512" height="512" fill="url(#bgK1)"/>
 
-  <!-- Bespoke sculpted K. — balanced breathing room, crisp modern geometry -->
+  <!-- Bespoke sculpted K. with balanced breathing room and crisp modern geometry -->
   <rect x="98" y="122" width="64" height="268" rx="12" fill="#F7F5F2"/>
   <path d="M188 256 L274 128 Q278 122 286 122 L346 122 Q354 122 349 129 L258 256 L352 383 Q357 390 348 390 L286 390 Q278 390 274 384 L188 256 Z" fill="#F7F5F2"/>
 
