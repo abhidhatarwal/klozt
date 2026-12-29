@@ -335,12 +335,12 @@ export default function HomePage() {
                   <Link
                     key={it.id}
                     href={`/wardrobe/${it.id}`}
-                    className="rounded-[14px] bg-[var(--bg-studio)] overflow-hidden group border border-black/[0.04]"
+                    className="rounded-[14px] bg-[var(--bg-studio)] overflow-hidden group border border-black/[0.04] p-1.5 flex items-center justify-center"
                   >
                     <img
                       src={it.imageUrl}
                       alt={it.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                     />
                   </Link>
                 ))}

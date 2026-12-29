@@ -156,7 +156,11 @@ export function ShareCardModal({
       ctx.fillRect(slot.x, slot.y, slot.w, slot.h);
       try {
         const img = await loadImg(item.imageUrl);
-        const ratio = Math.max(slot.w / img.width, slot.h / img.height);
+        const padIn = 22;
+        const ratio = Math.min(
+          (slot.w - padIn * 2) / img.width,
+          (slot.h - padIn * 2) / img.height
+        );
         const dw = img.width * ratio;
         const dh = img.height * ratio;
         ctx.drawImage(

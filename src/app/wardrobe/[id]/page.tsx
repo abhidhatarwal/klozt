@@ -11,11 +11,13 @@ import {
   Heart,
   Pencil,
   Plus,
+  Scissors,
   Sparkles,
   Trash2,
   UserCheck,
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
+import { createStudioCutout } from "@/lib/background-remove";
 import { DEFAULT_COLLECTIONS } from "@/lib/types";
 import { cn, formatShortDate } from "@/lib/utils";
 import { PageTransition, springSnappy } from "@/components/MotionPrimitives";
@@ -42,6 +44,21 @@ export default function ItemDetailPage() {
   const [draftBrand, setDraftBrand] = useState("");
   const [draftNotes, setDraftNotes] = useState("");
   const [lentName, setLentName] = useState("");
+  const [cleaningBg, setCleaningBg] = useState(false);
+
+  const handleCleanBackground = async () => {
+    if (!item) return;
+    setCleaningBg(true);
+    try {
+      const studioUrl = await createStudioCutout(item.imageUrl);
+      updateItem(item.id, { imageUrl: studioUrl });
+      showToast("Cleaned background to studio shot!", "volt");
+    } catch {
+      showToast("Could not remove background on this photo");
+    } finally {
+      setCleaningBg(false);
+    }
+  };
 
   const relatedOutfits = useMemo(() => {
     if (!item) return [];
@@ -126,12 +143,21 @@ export default function ItemDetailPage() {
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={springSnappy}
-          className="md:col-span-6 relative aspect-square rounded-[32px] bg-[var(--bg-studio)] border border-[var(--line)] overflow-hidden"
+          className="md:col-span-6 relative aspect-square rounded-[32px] bg-[var(--bg-studio)] border border-[var(--line)] overflow-hidden p-6 flex items-center justify-center"
         >
-          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
           <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-white/88 backdrop-blur-sm border border-black/5 font-mono text-[11px] text-[#6f6a63]">
             {item.code}
           </span>
+          <button
+            type="button"
+            disabled={cleaningBg}
+            onClick={handleCleanBackground}
+            className="absolute top-4 right-4 h-8 px-3 rounded-full bg-white/90 hover:bg-white border border-black/8 text-[11px] font-medium text-[#111110] inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
+          >
+            <Scissors className="w-3.5 h-3.5" />
+            {cleaningBg ? "Cleaning..." : "Clean BG"}
+          </button>
           {item.archived && (
             <span className="absolute bottom-4 left-4 px-3 py-1 rounded-full bg-[#111110] text-[var(--volt)] font-mono text-[10px] uppercase">
               Archived

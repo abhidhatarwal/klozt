@@ -42,12 +42,12 @@ export function ItemCard({
           : "border-[var(--line)] hover:border-[var(--line-strong)] hover:shadow-[0_14px_34px_rgba(17,17,16,0.06)]"
       )}
     >
-      {/* Studio Image Stage */}
-      <div className={cn("relative w-full bg-[var(--bg-studio)] overflow-hidden", compact ? "aspect-square" : "aspect-[4/4.4]")}>
+      {/* Studio Image Stage — clean centered flat-lay cutout like Myntra */}
+      <div className={cn("relative w-full bg-[var(--bg-studio)] overflow-hidden p-3 flex items-center justify-center", compact ? "aspect-square p-2" : "aspect-[4/4.6]")}>
         <img
           src={item.imageUrl}
           alt={item.name}
-          className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
+          className="w-full h-full object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]"
         />
 
         {/* Archival Code Label */}

@@ -403,15 +403,15 @@ export default function OutfitsPage() {
                             zIndex: p.z,
                           }}
                           className={cn(
-                            "w-32 h-32 rounded-[18px] overflow-hidden shadow-lg cursor-grab active:cursor-grabbing border-2 transition-colors bg-[#f3f1ec]",
-                            isSel ? "border-[var(--volt)] ring-2 ring-black/20" : "border-white/70"
+                            "w-32 h-32 rounded-[18px] overflow-hidden cursor-grab active:cursor-grabbing p-1.5 transition-colors flex items-center justify-center",
+                            isSel ? "ring-2 ring-[var(--volt)] bg-white/10" : "hover:ring-1 hover:ring-black/15"
                           )}
                         >
                           <img
                             src={item.imageUrl}
                             alt={item.name}
                             draggable={false}
-                            className="w-full h-full object-cover pointer-events-none"
+                            className="w-full h-full object-contain pointer-events-none"
                           />
                         </motion.div>
                       );
@@ -526,8 +526,8 @@ export default function OutfitsPage() {
                             : "border-[var(--line)]"
                         )}
                       >
-                        <div className="aspect-square bg-[var(--bg-studio)] relative overflow-hidden">
-                          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                        <div className="aspect-square bg-[var(--bg-studio)] relative overflow-hidden p-2 flex items-center justify-center">
+                          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
                           {selected && (
                             <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#111110] text-[var(--volt)] flex items-center justify-center">
                               <Check className="w-3.5 h-3.5" strokeWidth={2.5} />

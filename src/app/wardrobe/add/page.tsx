@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
 import { processUploadedImage } from "@/lib/color-extract";
-import { removeImageBackground } from "@/lib/background-remove";
+import { createStudioCutout } from "@/lib/background-remove";
 import { findPotentialDuplicates } from "@/lib/stylist-engine";
 import {
   CATEGORIES,
@@ -57,6 +57,7 @@ export default function AddItemPage() {
   const [mode, setMode] = useState<"single" | "batch" | "url">("single");
   const [dragging, setDragging] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [scanStatus, setScanStatus] = useState("Analyzing...");
   const [cuttingOut, setCuttingOut] = useState(false);
   const [scanEngine, setScanEngine] = useState<"ai" | "smart-local" | null>(null);
 
@@ -72,7 +73,6 @@ export default function AddItemPage() {
   const [imageUrl, setImageUrl] = useState("");
   const [originalUrl, setOriginalUrl] = useState("");
   const [cutoutApplied, setCutoutApplied] = useState(false);
-  const [cutoutTolerance, setCutoutTolerance] = useState(32);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<Category>("top");
   const [subcategory, setSubcategory] = useState("");
@@ -94,31 +94,46 @@ export default function AddItemPage() {
     return findPotentialDuplicates(items, category, colorHex, subcategory);
   }, [items, imageUrl, primaryColor, category, colorHex, subcategory]);
 
-  const scanFileToTag = async (file: File) => {
-    const processed = await processUploadedImage(file);
-    const res = await fetch("/api/ai/tag-item", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        imageUrl: processed.dataUrl,
-        filename: file.name,
-        dominantColorName: processed.dominantColorName,
-        dominantHex: processed.dominantHex,
-      }),
-    });
-    const tag = res.ok ? await res.json() : {};
-    return { processed, tag };
-  };
-
   const handleSingleFile = async (file: File) => {
     if (!file.type.startsWith("image/")) return;
     setScanning(true);
     setScanEngine(null);
     setCutoutApplied(false);
+    setScanStatus("Preparing photo...");
     try {
-      const { processed, tag } = await scanFileToTag(file);
+      // 1. Show original immediately while cutting out background
+      const processed = await processUploadedImage(file);
       setImageUrl(processed.dataUrl);
       setOriginalUrl(processed.dataUrl);
+
+      // 2. Automatically remove background & frame like Myntra studio flat-lay
+      let finalUrl = processed.dataUrl;
+      let didCutout = false;
+      try {
+        finalUrl = await createStudioCutout(file, {
+          onStatus: (msg) => setScanStatus(msg),
+        });
+        didCutout = true;
+        setImageUrl(finalUrl);
+        setCutoutApplied(true);
+      } catch {
+        // Keep original gracefully if neural cutout is unavailable
+      }
+
+      // 3. Auto-tag garment with Gemini Vision AI
+      setScanStatus("Identifying piece...");
+      const res = await fetch("/api/ai/tag-item", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageUrl: finalUrl,
+          filename: file.name,
+          dominantColorName: processed.dominantColorName,
+          dominantHex: processed.dominantHex,
+        }),
+      });
+      const tag = res.ok ? await res.json() : {};
+
       setColorHex(tag.colorHex || processed.dominantHex);
       setPrimaryColor(tag.primaryColor || processed.dominantColorName);
       setName(tag.name || `${processed.dominantColorName} Piece`);
@@ -131,7 +146,7 @@ export default function AddItemPage() {
       if (Array.isArray(tag.occasions) && tag.occasions.length) setOccasions(tag.occasions);
       setNotes(tag.notes || "");
       setScanEngine(tag.engine === "ai" ? "ai" : "smart-local");
-      await new Promise((r) => setTimeout(r, 700));
+      if (didCutout) showToast("Background removed & studio-framed!", "volt");
     } catch {
       setName("New Wardrobe Piece");
     } finally {
@@ -147,10 +162,29 @@ export default function AddItemPage() {
 
     for (let i = 0; i < imgs.length; i++) {
       try {
-        const { processed, tag } = await scanFileToTag(imgs[i]);
+        const processed = await processUploadedImage(imgs[i]);
+        let finalUrl = processed.dataUrl;
+        let didCutout = false;
+        try {
+          finalUrl = await createStudioCutout(imgs[i]);
+          didCutout = true;
+        } catch {
+          // Keep compressed photo if cutout fails
+        }
+        const res = await fetch("/api/ai/tag-item", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            imageUrl: finalUrl,
+            filename: imgs[i].name,
+            dominantColorName: processed.dominantColorName,
+            dominantHex: processed.dominantHex,
+          }),
+        });
+        const tag = res.ok ? await res.json() : {};
         drafts.push({
           id: `draft-${Date.now()}-${i}`,
-          imageUrl: processed.dataUrl,
+          imageUrl: finalUrl,
           originalUrl: processed.dataUrl,
           name: tag.name || `${processed.dominantColorName} Piece`,
           category: tag.category || "top",
@@ -162,7 +196,7 @@ export default function AddItemPage() {
           price: 0,
           seasons: Array.isArray(tag.seasons) && tag.seasons.length ? tag.seasons : ["all"],
           occasions: Array.isArray(tag.occasions) && tag.occasions.length ? tag.occasions : ["casual"],
-          cutoutApplied: false,
+          cutoutApplied: didCutout,
         });
       } catch {
         // skip unreadable image
@@ -172,7 +206,7 @@ export default function AddItemPage() {
 
     setBatchQueue((prev) => [...prev, ...drafts]);
     setBatchProgress(null);
-    showToast(`Scanned ${drafts.length} photos`, "volt");
+    showToast(`Cut out & tagged ${drafts.length} pieces!`, "volt");
   };
 
   const handleToggleCutout = async () => {
@@ -184,12 +218,14 @@ export default function AddItemPage() {
     }
     setCuttingOut(true);
     try {
-      const cleaned = await removeImageBackground(originalUrl, cutoutTolerance);
+      const cleaned = await createStudioCutout(originalUrl, {
+        onStatus: (msg) => setScanStatus(msg),
+      });
       setImageUrl(cleaned);
       setCutoutApplied(true);
-      showToast("Background cleaned to studio paper", "volt");
+      showToast("Studio cutout applied!", "volt");
     } catch {
-      showToast("Could not clean background on this photo");
+      showToast("Could not remove background on this photo");
     } finally {
       setCuttingOut(false);
     }
@@ -437,7 +473,7 @@ export default function AddItemPage() {
                     <img
                       src={draft.imageUrl}
                       alt={draft.name}
-                      className="w-20 h-20 rounded-xl object-cover bg-[var(--bg-studio)] shrink-0"
+                      className="w-20 h-20 rounded-xl object-contain p-1.5 bg-[var(--bg-studio)] shrink-0"
                     />
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <input
@@ -529,7 +565,10 @@ export default function AddItemPage() {
                   <img
                     src={imageUrl}
                     alt="Garment preview"
-                    className="w-full h-full object-cover"
+                    className={cn(
+                      "w-full h-full",
+                      cutoutApplied ? "object-contain p-5" : "object-cover"
+                    )}
                   />
                   <AnimatePresence>
                     {scanning && (
@@ -537,12 +576,12 @@ export default function AddItemPage() {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className="absolute inset-0 bg-[#111110]/35 backdrop-blur-[2px] flex items-center justify-center"
+                        className="absolute inset-0 bg-[#111110]/40 backdrop-blur-[2px] flex items-center justify-center px-4"
                       >
                         <div className="absolute left-0 right-0 h-[3px] bg-[var(--volt)] shadow-[0_0_24px_6px_rgba(215,242,90,0.85)] animate-scan-laser" />
-                        <div className="px-4 py-2 rounded-full bg-[#111110] text-white text-[12px] font-mono uppercase flex items-center gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-[var(--volt)] animate-spin" />
-                          Analyzing...
+                        <div className="px-4 py-2 rounded-full bg-[#111110] text-white text-[11px] font-mono uppercase flex items-center gap-2 text-center">
+                          <Sparkles className="w-3.5 h-3.5 text-[var(--volt)] animate-spin shrink-0" />
+                          <span>{scanStatus}</span>
                         </div>
                       </motion.div>
                     )}
@@ -604,40 +643,27 @@ export default function AddItemPage() {
               </button>
             </div>
 
-            {/* Client-Side Studio Cutout Tool */}
-            {imageUrl && originalUrl.startsWith("data:") && (
-              <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[var(--line)] p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    disabled={cuttingOut}
-                    onClick={handleToggleCutout}
-                    className={cn(
-                      "px-3 py-1.5 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer",
-                      cutoutApplied
-                        ? "bg-[var(--volt)] text-[#111110]"
-                        : "bg-[var(--bg-studio)] text-[var(--ink)]"
-                    )}
-                  >
-                    <Scissors className="w-3.5 h-3.5" />
-                    {cuttingOut
-                      ? "Cutting out..."
-                      : cutoutApplied
-                        ? "Restore Original"
-                        : "Auto-Cut Background"}
-                  </button>
-                  <span className="font-mono text-[10px] text-[var(--ink-muted)]">
-                    Strength {cutoutTolerance}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={14}
-                  max={68}
-                  value={cutoutTolerance}
-                  onChange={(e) => setCutoutTolerance(Number(e.target.value))}
-                  className="w-full accent-[#111110] cursor-pointer"
-                />
+            {/* Toggle between Studio Cutout and Original Photo */}
+            {imageUrl && originalUrl.startsWith("data:") && !scanning && (
+              <div className="rounded-[20px] bg-[var(--bg-surface)] border border-[var(--line)] p-3 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={cuttingOut}
+                  onClick={handleToggleCutout}
+                  className={cn(
+                    "flex-1 h-9 px-3 rounded-full text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer",
+                    cutoutApplied
+                      ? "bg-[var(--volt)] text-[#111110]"
+                      : "bg-[var(--bg-studio)] text-[var(--ink)]"
+                  )}
+                >
+                  <Scissors className="w-3.5 h-3.5" />
+                  {cuttingOut
+                    ? "Removing background..."
+                    : cutoutApplied
+                      ? "Studio Cutout On · Show Original"
+                      : "Remove Background"}
+                </button>
               </div>
             )}
 

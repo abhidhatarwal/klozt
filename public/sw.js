@@ -22,7 +22,10 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET" || req.url.includes("/api/")) return;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  // Skip API calls and cross-origin model/WASM assets
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   event.respondWith(
     fetch(req)
       .then((res) => {
