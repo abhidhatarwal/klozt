@@ -28,8 +28,14 @@ export const metadata: Metadata = {
   description:
     "Snap your clothes, build your digital capsule, and get weather-aware AI outfit suggestions.",
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    shortcut: ["/favicon.ico"],
   },
   openGraph: {
     title: "Klozt | Digital Wardrobe & AI Stylist",
@@ -37,7 +43,7 @@ export const metadata: Metadata = {
       "Snap your clothes, build your digital capsule, and get weather-aware AI outfit suggestions.",
     url: "https://www.klozt.online",
     siteName: "Klozt",
-    images: [{ url: "/icon.svg", width: 512, height: 512 }],
+    images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "Klozt Logo" }],
     type: "website",
   },
   appleWebApp: {

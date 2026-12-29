@@ -1,5 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="124" fill="#111110"/>
-  <text x="148" y="346" font-family="system-ui, -apple-system, sans-serif" font-size="280" font-weight="700" letter-spacing="-14" fill="#F7F5F2">K</text>
-  <circle cx="366" cy="316" r="32" fill="#D7F25A"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgK1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#171715"/>
+      <stop offset="100%" stop-color="#0B0B0A"/>
+    </linearGradient>
+    <linearGradient id="dotBlue1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4566FF"/>
+      <stop offset="100%" stop-color="#1C39E0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bgK1)"/>
+
+  <!-- Bespoke sculpted K. — balanced breathing room, crisp modern geometry -->
+  <rect x="98" y="122" width="64" height="268" rx="12" fill="#F7F5F2"/>
+  <path d="M188 256 L274 128 Q278 122 286 122 L346 122 Q354 122 349 129 L258 256 L352 383 Q357 390 348 390 L286 390 Q278 390 274 384 L188 256 Z" fill="#F7F5F2"/>
+
+  <!-- Signature Klozt Cobalt period dot with clean breathing gap -->
+  <circle cx="394" cy="358" r="32" fill="url(#dotBlue1)"/>
 </svg>

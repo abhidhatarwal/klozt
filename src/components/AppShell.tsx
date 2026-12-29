@@ -56,9 +56,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-14 flex items-center justify-between gap-2 min-w-0">
           <Link
             href="/"
-            className="flex items-center shrink-0"
+            className="flex items-center gap-2 shrink-0"
             aria-label="Klozt home"
           >
+            <img
+              src="/icon.svg"
+              alt="Klozt"
+              className="w-7 h-7 rounded-[8px] shadow-sm border border-black/10 shrink-0"
+            />
             <span className="font-display text-[21px] font-bold tracking-[-0.04em] leading-none">
               Klozt<span className="text-[var(--cobalt)]">.</span>
             </span>
