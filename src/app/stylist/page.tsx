@@ -331,7 +331,26 @@ function StylistInner() {
         </div>
       </div>
 
-      {/* Results: Swipe Deck or Grid */}
+      {/* Results: Empty State, Swipe Deck or Grid */}
+      {items.length < 2 ? (
+        <div className="rounded-[32px] bg-[var(--bg-surface)] border border-dashed border-[var(--line-strong)] p-12 text-center space-y-4">
+          <Sparkles className="w-8 h-8 mx-auto text-[var(--cobalt)]" />
+          <div className="space-y-1.5">
+            <h2 className="font-display text-[22px] font-semibold">
+              Add at least 2 pieces to start styling
+            </h2>
+            <p className="text-[13px] text-[var(--ink-muted)] max-w-sm mx-auto">
+              Once your clothes are in Klozt, Gemini AI builds tailored outfits for your weather, occasion, and vibe.
+            </p>
+          </div>
+          <a
+            href="/wardrobe/add"
+            className="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium"
+          >
+            Add Clothes Now
+          </a>
+        </div>
+      ) : (
       <AnimatePresence mode="wait">
         {loading ? (
           <motion.div key="loading" className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -497,6 +516,7 @@ function StylistInner() {
           </motion.div>
         )}
       </AnimatePresence>
+      )}
 
       {shareOutfit && (
         <ShareCardModal

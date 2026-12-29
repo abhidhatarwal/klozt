@@ -1,42 +1,27 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import type { User } from "@supabase/supabase-js";
+import React, { useState } from "react";
 import { Cloud, CloudDownload, CloudUpload, LogOut, Mail } from "lucide-react";
 import { getSupabaseClient, getSupabaseConfig } from "@/lib/supabase/client";
-import { pullCloudState, pushCloudState } from "@/lib/supabase/sync";
+import { pullCloudState } from "@/lib/supabase/sync";
 import { useWardrobe } from "@/lib/store";
 
 export function CloudSyncCard() {
   const {
     profile,
-    items,
-    outfits,
-    wearLogs,
-    plannedLooks,
-    packingLists,
-    wishlist,
-    feedback,
+    user,
+    syncing,
+    lastSyncedAt,
+    syncNow,
     hydrateFromCloud,
     showToast,
   } = useWardrobe();
 
   const { configured } = getSupabaseConfig();
-  const [user, setUser] = useState<User | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authMode, setAuthMode] = useState<"signin" | "signup" | "magic">("signin");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
-    supabase.auth.getUser().then(({ data }) => setUser(data.user ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_ev, session) => {
-      setUser(session?.user ?? null);
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
 
   if (!configured) {
     return (
@@ -88,22 +73,10 @@ export function CloudSyncCard() {
   };
 
   const handlePush = async () => {
-    const supabase = getSupabaseClient();
-    if (!supabase || !user) return;
     setBusy(true);
-    const res = await pushCloudState(supabase, user.id, {
-      profile,
-      items,
-      outfits,
-      wearLogs,
-      plannedLooks,
-      packingLists,
-      wishlist,
-      feedback,
-    });
+    await syncNow();
     setBusy(false);
-    if (res.ok) showToast("Synced local closet to Supabase!", "volt");
-    else showToast(res.error || "Sync failed");
+    showToast("Synced closet to Supabase!", "volt");
   };
 
   const handlePull = async () => {
@@ -143,6 +116,11 @@ export function CloudSyncCard() {
         <div className="space-y-4">
           <p className="text-[13px] text-[var(--ink-muted)]">
             Signed in as <strong className="text-[var(--ink)]">{user.email}</strong>
+            {syncing
+              ? " · Auto-syncing..."
+              : lastSyncedAt
+                ? ` · Auto-sync on (${new Date(lastSyncedAt).toLocaleTimeString()})`
+                : ` · Auto-sync enabled (${profile.city})`}
           </p>
           <div className="flex flex-wrap gap-2">
             <button

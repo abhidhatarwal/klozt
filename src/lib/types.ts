@@ -175,6 +175,7 @@ export interface UserProfile {
   heightCm?: number;
   autoLaundryPrompt?: boolean;
   customCollections?: string[];
+  onboardingDone?: boolean;
 }
 
 export interface WeatherData {

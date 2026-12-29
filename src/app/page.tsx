@@ -148,7 +148,8 @@ export default function HomePage() {
             {dateLabel} · {getSeasonFromTemp(tempC)} rotation
           </p>
           <h1 className="font-display text-[32px] sm:text-[42px] font-semibold tracking-[-0.04em] leading-[1.02]">
-            {greeting}, {profile.name}
+            {greeting}
+            {profile.name ? `, ${profile.name}` : ""}
             <span className="text-[var(--ink-subtle)]">.</span>
           </h1>
         </div>
@@ -337,18 +338,33 @@ export default function HomePage() {
             </div>
           </div>
         ) : (
-          <div className="rounded-[32px] bg-[var(--bg-surface)] border border-dashed border-[var(--line-strong)] p-10 text-center space-y-4">
-            <Shirt className="w-8 h-8 mx-auto text-[var(--ink-muted)]" />
-            <h2 className="font-display text-[22px] font-semibold">
-              Your rack is empty
-            </h2>
-            <Link
-              href="/wardrobe/add"
-              className="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium"
-            >
-              <Plus className="w-4 h-4 text-[var(--volt)]" />
-              Scan First Piece
-            </Link>
+          <div className="rounded-[32px] bg-[var(--bg-surface)] border border-[var(--line)] p-8 sm:p-12 text-center space-y-5 shadow-[0_18px_50px_rgba(17,17,16,0.04)]">
+            <div className="w-16 h-16 mx-auto rounded-full bg-[var(--volt)] flex items-center justify-center">
+              <Shirt className="w-7 h-7 text-[#111110]" strokeWidth={1.9} />
+            </div>
+            <div className="max-w-md mx-auto space-y-2">
+              <h2 className="font-display text-[28px] sm:text-[34px] font-bold tracking-[-0.04em] leading-tight">
+                Build your digital closet.
+              </h2>
+              <p className="text-[14px] text-[var(--ink-muted)] leading-relaxed">
+                Snap or batch-upload your real clothes — Klozt auto-tags them with Gemini AI and drops weather-aware outfits right here every day.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+              <Link
+                href="/wardrobe/add"
+                className="inline-flex items-center gap-2 h-12 px-6 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[14px] font-medium"
+              >
+                <Plus className="w-4 h-4 text-[var(--volt)]" strokeWidth={2.5} />
+                Add First Pieces
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-2 h-12 px-5 rounded-full bg-[var(--bg-studio)] text-[var(--ink)] text-[13px] font-medium"
+              >
+                Sign In / Cloud Sync
+              </Link>
+            </div>
           </div>
         )}
       </section>

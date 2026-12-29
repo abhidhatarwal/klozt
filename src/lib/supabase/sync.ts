@@ -60,6 +60,25 @@ async function maybeUploadImage(
   }
 }
 
+export async function deleteCloudRow(
+  supabase: SupabaseClient,
+  table:
+    | "wardrobe_items"
+    | "outfits"
+    | "wear_logs"
+    | "planned_looks"
+    | "packing_lists"
+    | "wishlist_items"
+    | "style_feedback",
+  id: string
+): Promise<void> {
+  try {
+    await supabase.from(table).delete().eq("id", id);
+  } catch {
+    // Non-fatal offline delete
+  }
+}
+
 export async function pushCloudState(
   supabase: SupabaseClient,
   userId: string,

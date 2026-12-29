@@ -6,16 +6,20 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import type { User } from "@supabase/supabase-js";
 import { idbGet, idbSet } from "./db";
+import { getSupabaseClient } from "./supabase/client";
+import { deleteCloudRow, pullCloudState, pushCloudState } from "./supabase/sync";
 import {
   DEFAULT_PROFILE,
-  STARTER_ITEMS,
-  STARTER_OUTFITS,
-  STARTER_PLANNED,
-  STARTER_WEAR_LOGS,
-  STARTER_WISHLIST,
+  EMPTY_ITEMS,
+  EMPTY_OUTFITS,
+  EMPTY_PLANNED,
+  EMPTY_WEAR_LOGS,
+  EMPTY_WISHLIST,
 } from "./seed";
 import {
   DEFAULT_LAUNDRY_LIMIT,
@@ -32,8 +36,8 @@ import {
 } from "./types";
 import { nextItemCode, todayKey } from "./utils";
 
-const LEGACY_STORAGE_KEY = "klozt_wardrobe_state_v1";
-const IDB_KEY = "klozt_state_v2";
+// v3 starts clean with zero demo/sample clothes for real users
+const IDB_KEY = "klozt_state_v3";
 
 interface PersistedState {
   items: WardrobeItem[];
@@ -54,6 +58,9 @@ export interface ToastMessage {
 
 interface WardrobeContextValue {
   hydrated: boolean;
+  user: User | null;
+  syncing: boolean;
+  lastSyncedAt: string | null;
   items: WardrobeItem[];
   outfits: Outfit[];
   wearLogs: WearLog[];
@@ -101,8 +108,8 @@ interface WardrobeContextValue {
   recordFeedback: (data: Omit<StyleFeedback, "id" | "createdAt">) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
   hydrateFromCloud: (data: Partial<PersistedState>) => void;
+  syncNow: () => Promise<void>;
   refreshWeather: (cityOverride?: string) => Promise<void>;
-  resetToStarter: () => void;
   clearAllData: () => void;
 }
 
@@ -110,19 +117,47 @@ const WardrobeContext = createContext<WardrobeContextValue | null>(null);
 
 export function WardrobeProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
-  const [items, setItems] = useState<WardrobeItem[]>(STARTER_ITEMS);
-  const [outfits, setOutfits] = useState<Outfit[]>(STARTER_OUTFITS);
-  const [wearLogs, setWearLogs] = useState<WearLog[]>(STARTER_WEAR_LOGS);
-  const [plannedLooks, setPlannedLooks] = useState<PlannedLook[]>(STARTER_PLANNED);
+  const [user, setUser] = useState<User | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+
+  const [items, setItems] = useState<WardrobeItem[]>(EMPTY_ITEMS);
+  const [outfits, setOutfits] = useState<Outfit[]>(EMPTY_OUTFITS);
+  const [wearLogs, setWearLogs] = useState<WearLog[]>(EMPTY_WEAR_LOGS);
+  const [plannedLooks, setPlannedLooks] = useState<PlannedLook[]>(EMPTY_PLANNED);
   const [packingLists, setPackingLists] = useState<PackingList[]>([]);
-  const [wishlist, setWishlist] = useState<WishlistItem[]>(STARTER_WISHLIST);
+  const [wishlist, setWishlist] = useState<WishlistItem[]>(EMPTY_WISHLIST);
   const [feedback, setFeedback] = useState<StyleFeedback[]>([]);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  // Hydrate from IndexedDB, migrating legacy localStorage seamlessly
+  const pullDoneForUserRef = useRef<string | null>(null);
+  const pushTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((text: string, tone: "dark" | "volt" = "dark") => {
+    const id = String(Date.now() + Math.random());
+    setToast({ id, text, tone });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.id === id ? null : prev));
+    }, 3000);
+  }, []);
+
+  const hydrateFromCloud = useCallback((data: Partial<PersistedState>) => {
+    if (data.profile) {
+      setProfile((prev) => ({ ...prev, ...data.profile, onboardingDone: true }));
+    }
+    if (Array.isArray(data.items)) setItems(data.items);
+    if (Array.isArray(data.outfits)) setOutfits(data.outfits);
+    if (Array.isArray(data.wearLogs)) setWearLogs(data.wearLogs);
+    if (Array.isArray(data.plannedLooks)) setPlannedLooks(data.plannedLooks);
+    if (Array.isArray(data.packingLists)) setPackingLists(data.packingLists);
+    if (Array.isArray(data.wishlist)) setWishlist(data.wishlist);
+    if (Array.isArray(data.feedback)) setFeedback(data.feedback);
+  }, []);
+
+  // 1. Hydrate from IndexedDB (clean slate for new users)
   useEffect(() => {
     let active = true;
     (async () => {
@@ -137,18 +172,9 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
           if (Array.isArray(stored.wishlist)) setWishlist(stored.wishlist);
           if (Array.isArray(stored.feedback)) setFeedback(stored.feedback);
           if (stored.profile) setProfile({ ...DEFAULT_PROFILE, ...stored.profile });
-        } else {
-          const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
-          if (raw && active) {
-            const parsed = JSON.parse(raw) as Partial<PersistedState>;
-            if (Array.isArray(parsed.items)) setItems(parsed.items);
-            if (Array.isArray(parsed.outfits)) setOutfits(parsed.outfits);
-            if (Array.isArray(parsed.wearLogs)) setWearLogs(parsed.wearLogs);
-            if (parsed.profile) setProfile({ ...DEFAULT_PROFILE, ...parsed.profile });
-          }
         }
       } catch {
-        // Keep defaults gracefully
+        // Keep clean defaults
       } finally {
         if (active) setHydrated(true);
       }
@@ -158,7 +184,47 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Persist to IndexedDB whenever state updates
+  // 2. Listen to Supabase Auth session & auto-pull closet on sign-in
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    supabase.auth.getUser().then(({ data }) => setUser(data.user ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_ev, session) => {
+      const nextUser = session?.user ?? null;
+      setUser(nextUser);
+      if (!nextUser) {
+        pullDoneForUserRef.current = null;
+      }
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || !user) return;
+    if (pullDoneForUserRef.current === user.id) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    pullDoneForUserRef.current = user.id;
+    setSyncing(true);
+    pullCloudState(supabase, user.id)
+      .then((res) => {
+        if (res.ok && res.data) {
+          const hasCloudData =
+            (res.data.items?.length ?? 0) > 0 ||
+            (res.data.outfits?.length ?? 0) > 0 ||
+            Boolean(res.data.profile);
+          if (hasCloudData) {
+            hydrateFromCloud(res.data);
+            setLastSyncedAt(new Date().toISOString());
+          }
+        }
+      })
+      .finally(() => setSyncing(false));
+  }, [hydrated, user, hydrateFromCloud]);
+
+  // 3. Persist locally to IndexedDB immediately
   useEffect(() => {
     if (!hydrated) return;
     const payload: PersistedState = {
@@ -184,31 +250,74 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
     profile,
   ]);
 
-  // Apply light/dark theme attribute to <html>
+  // 4. Auto-push to Supabase (debounced 2.5s) whenever signed-in user changes state
+  const syncNow = useCallback(async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !user) return;
+    setSyncing(true);
+    const res = await pushCloudState(supabase, user.id, {
+      profile,
+      items,
+      outfits,
+      wearLogs,
+      plannedLooks,
+      packingLists,
+      wishlist,
+      feedback,
+    });
+    setSyncing(false);
+    if (res.ok) setLastSyncedAt(new Date().toISOString());
+  }, [
+    user,
+    profile,
+    items,
+    outfits,
+    wearLogs,
+    plannedLooks,
+    packingLists,
+    wishlist,
+    feedback,
+  ]);
+
+  useEffect(() => {
+    if (!hydrated || !user) return;
+    if (pushTimerRef.current) window.clearTimeout(pushTimerRef.current);
+    pushTimerRef.current = window.setTimeout(() => {
+      void syncNow();
+    }, 2500);
+    return () => {
+      if (pushTimerRef.current) window.clearTimeout(pushTimerRef.current);
+    };
+  }, [
+    hydrated,
+    user,
+    items,
+    outfits,
+    wearLogs,
+    plannedLooks,
+    packingLists,
+    wishlist,
+    feedback,
+    profile,
+    syncNow,
+  ]);
+
+  // Apply light/dark theme
   useEffect(() => {
     if (!hydrated) return;
-    const theme = profile.theme ?? "light";
-    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute("data-theme", profile.theme ?? "light");
   }, [hydrated, profile.theme]);
 
-  // Register lightweight offline service worker for PWA
+  // Register lightweight PWA service worker
   useEffect(() => {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
   }, []);
 
-  const showToast = useCallback((text: string, tone: "dark" | "volt" = "dark") => {
-    const id = String(Date.now() + Math.random());
-    setToast({ id, text, tone });
-    window.setTimeout(() => {
-      setToast((prev) => (prev?.id === id ? null : prev));
-    }, 3000);
-  }, []);
-
   const refreshWeather = useCallback(
     async (cityOverride?: string) => {
-      const target = (cityOverride ?? profile.city) || "Tokyo";
+      const target = (cityOverride ?? profile.city) || "Mumbai";
       setWeatherLoading(true);
       try {
         const res = await fetch(`/api/weather?city=${encodeURIComponent(target)}`);
@@ -276,19 +385,16 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
     [items.length, showToast]
   );
 
-  const updateItem = useCallback(
-    (id: string, patch: Partial<WardrobeItem>) => {
-      setItems((prev) =>
-        prev.map((item) => {
-          if (item.id !== id) return item;
-          const next = { ...item, ...patch };
-          if (patch.status === "clean") next.wearsSinceWash = 0;
-          return next;
-        })
-      );
-    },
-    []
-  );
+  const updateItem = useCallback((id: string, patch: Partial<WardrobeItem>) => {
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        const next = { ...item, ...patch };
+        if (patch.status === "clean") next.wearsSinceWash = 0;
+        return next;
+      })
+    );
+  }, []);
 
   const deleteItem = useCallback(
     (id: string) => {
@@ -298,9 +404,11 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
           .map((o) => ({ ...o, itemIds: o.itemIds.filter((x) => x !== id) }))
           .filter((o) => o.itemIds.length >= 2)
       );
+      const sb = getSupabaseClient();
+      if (sb && user) void deleteCloudRow(sb, "wardrobe_items", id);
       showToast("Removed piece from closet");
     },
-    [showToast]
+    [showToast, user]
   );
 
   const setItemStatus = useCallback(
@@ -316,13 +424,13 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
             : item
         )
       );
-      const label =
+      showToast(
         status === "clean"
           ? "Marked clean"
           : status === "laundry"
             ? "Tossed in laundry"
-            : "Sent to dry clean";
-      showToast(label);
+            : "Sent to dry clean"
+      );
     },
     [showToast]
   );
@@ -416,17 +524,17 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateOutfit = useCallback((id: string, patch: Partial<Outfit>) => {
-    setOutfits((prev) =>
-      prev.map((o) => (o.id === id ? { ...o, ...patch } : o))
-    );
+    setOutfits((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)));
   }, []);
 
   const deleteOutfit = useCallback(
     (id: string) => {
       setOutfits((prev) => prev.filter((o) => o.id !== id));
+      const sb = getSupabaseClient();
+      if (sb && user) void deleteCloudRow(sb, "outfits", id);
       showToast("Deleted saved look");
     },
-    [showToast]
+    [showToast, user]
   );
 
   const logWearOutfit = useCallback(
@@ -469,9 +577,7 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
       );
       if (outfitId) {
         setOutfits((prev) =>
-          prev.map((o) =>
-            o.id === outfitId ? { ...o, wearCount: o.wearCount + 1 } : o
-          )
+          prev.map((o) => (o.id === outfitId ? { ...o, wearCount: o.wearCount + 1 } : o))
         );
       }
       setWearLogs((prev) => [
@@ -503,7 +609,9 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
         ...data,
         id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       };
-      setPlannedLooks((prev) => [...prev, created].sort((a, b) => a.date.localeCompare(b.date)));
+      setPlannedLooks((prev) =>
+        [...prev, created].sort((a, b) => a.date.localeCompare(b.date))
+      );
       showToast(`Planned "${created.outfitName}" for ${created.date}`, "volt");
       return created;
     },
@@ -513,9 +621,11 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
   const deletePlannedLook = useCallback(
     (id: string) => {
       setPlannedLooks((prev) => prev.filter((p) => p.id !== id));
+      const sb = getSupabaseClient();
+      if (sb && user) void deleteCloudRow(sb, "planned_looks", id);
       showToast("Removed planned look");
     },
-    [showToast]
+    [showToast, user]
   );
 
   const addPackingList = useCallback(
@@ -550,9 +660,11 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
   const deletePackingList = useCallback(
     (id: string) => {
       setPackingLists((prev) => prev.filter((p) => p.id !== id));
+      const sb = getSupabaseClient();
+      if (sb && user) void deleteCloudRow(sb, "packing_lists", id);
       showToast("Deleted packing list");
     },
-    [showToast]
+    [showToast, user]
   );
 
   const addWishlistItem = useCallback(
@@ -572,9 +684,11 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
   const deleteWishlistItem = useCallback(
     (id: string) => {
       setWishlist((prev) => prev.filter((w) => w.id !== id));
+      const sb = getSupabaseClient();
+      if (sb && user) void deleteCloudRow(sb, "wishlist_items", id);
       showToast("Removed from wishlist");
     },
-    [showToast]
+    [showToast, user]
   );
 
   const recordFeedback = useCallback(
@@ -593,29 +707,6 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
     setProfile((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const hydrateFromCloud = useCallback((data: Partial<PersistedState>) => {
-    if (data.profile) setProfile((prev) => ({ ...prev, ...data.profile }));
-    if (Array.isArray(data.items) && data.items.length) setItems(data.items);
-    if (Array.isArray(data.outfits) && data.outfits.length) setOutfits(data.outfits);
-    if (Array.isArray(data.wearLogs) && data.wearLogs.length) setWearLogs(data.wearLogs);
-    if (Array.isArray(data.plannedLooks) && data.plannedLooks.length) setPlannedLooks(data.plannedLooks);
-    if (Array.isArray(data.packingLists) && data.packingLists.length) setPackingLists(data.packingLists);
-    if (Array.isArray(data.wishlist) && data.wishlist.length) setWishlist(data.wishlist);
-    if (Array.isArray(data.feedback) && data.feedback.length) setFeedback(data.feedback);
-  }, []);
-
-  const resetToStarter = useCallback(() => {
-    setItems(STARTER_ITEMS);
-    setOutfits(STARTER_OUTFITS);
-    setWearLogs(STARTER_WEAR_LOGS);
-    setPlannedLooks(STARTER_PLANNED);
-    setPackingLists([]);
-    setWishlist(STARTER_WISHLIST);
-    setFeedback([]);
-    setProfile(DEFAULT_PROFILE);
-    showToast("Restored starter capsule", "volt");
-  }, [showToast]);
-
   const clearAllData = useCallback(() => {
     setItems([]);
     setOutfits([]);
@@ -624,12 +715,15 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
     setPackingLists([]);
     setWishlist([]);
     setFeedback([]);
-    showToast("Cleared wardrobe data");
+    showToast("Cleared local wardrobe data");
   }, [showToast]);
 
   const value = useMemo<WardrobeContextValue>(
     () => ({
       hydrated,
+      user,
+      syncing,
+      lastSyncedAt,
       items,
       outfits,
       wearLogs,
@@ -664,12 +758,15 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
       recordFeedback,
       updateProfile,
       hydrateFromCloud,
+      syncNow,
       refreshWeather,
-      resetToStarter,
       clearAllData,
     }),
     [
       hydrated,
+      user,
+      syncing,
+      lastSyncedAt,
       items,
       outfits,
       wearLogs,
@@ -704,8 +801,8 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
       recordFeedback,
       updateProfile,
       hydrateFromCloud,
+      syncNow,
       refreshWeather,
-      resetToStarter,
       clearAllData,
     ]
   );

@@ -20,6 +20,7 @@ import {
 import { useWardrobe } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { springSnappy } from "./MotionPrimitives";
+import { OnboardingModal } from "./OnboardingModal";
 
 const DESKTOP_NAV = [
   { href: "/", label: "Today", icon: Home },
@@ -41,7 +42,7 @@ const MOBILE_NAV = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { toast, profile, updateProfile } = useWardrobe();
+  const { toast, profile, updateProfile, user, syncing } = useWardrobe();
   const isDark = profile.theme === "dark";
 
   const isActive = (href: string) =>
@@ -96,6 +97,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Right Actions */}
           <div className="flex items-center gap-2 shrink-0">
+            {!user ? (
+              <Link
+                href="/login"
+                className="hidden sm:inline-flex items-center h-9 px-3 rounded-full bg-[var(--bg-surface)] border border-[var(--line)] hover:border-[var(--line-strong)] text-[12px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
+              >
+                Sign in
+              </Link>
+            ) : (
+              <Link
+                href="/settings"
+                title={syncing ? "Syncing to cloud..." : `Synced: ${user.email}`}
+                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--bg-surface)] border border-[var(--line)] text-[11px] font-mono text-[var(--ink-muted)]"
+              >
+                <span
+                  className={cn(
+                    "w-2 h-2 rounded-full",
+                    syncing ? "bg-[var(--cobalt)] animate-pulse" : "bg-[#22a06b]"
+                  )}
+                />
+                {syncing ? "syncing" : "synced"}
+              </Link>
+            )}
+
             <button
               type="button"
               onClick={() => updateProfile({ theme: isDark ? "light" : "dark" })}
@@ -167,6 +191,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
       </nav>
+
+      {/* First-visit onboarding */}
+      <OnboardingModal />
 
       {/* Floating Toast */}
       <AnimatePresence>

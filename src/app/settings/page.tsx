@@ -44,7 +44,6 @@ export default function SettingsPage() {
     weather,
     updateProfile,
     refreshWeather,
-    resetToStarter,
     clearAllData,
     showToast,
   } = useWardrobe();
@@ -80,8 +79,8 @@ export default function SettingsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const nextCity = city.trim() || "Tokyo";
-    updateProfile({ name: name.trim() || "Alex", city: nextCity });
+    const nextCity = city.trim() || "Mumbai";
+    updateProfile({ name: name.trim(), city: nextCity, onboardingDone: true });
     await refreshWeather(nextCity);
     showToast("Preferences saved", "volt");
   };
@@ -387,11 +386,11 @@ export default function SettingsPage() {
           </button>
           <button
             type="button"
-            onClick={resetToStarter}
+            onClick={() => updateProfile({ onboardingDone: false })}
             className="h-10 px-4 rounded-full bg-[var(--bg-studio)] text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
-            Restore Starter Capsule
+            Re-run Setup
           </button>
           {confirmClear ? (
             <div className="flex items-center gap-2">

@@ -64,7 +64,7 @@ export default function ShopCheckPage() {
     if (!name.trim()) return;
     addWishlistItem({
       name: name.trim(),
-      imageUrl: imageUrl || "/items/olive-bomber.jpg",
+      imageUrl: imageUrl || "/icon.svg",
       category,
       primaryColor,
       colorHex,

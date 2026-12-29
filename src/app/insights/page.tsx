@@ -126,16 +126,22 @@ export default function InsightsPage() {
               {activeItems.length} swatches
             </span>
           </div>
-          <div className="flex h-12 rounded-2xl overflow-hidden border border-black/10">
-            {activeItems.map((item) => (
-              <Link
-                key={item.id}
-                href={`/wardrobe/${item.id}`}
-                title={`${item.name} (${item.primaryColor})`}
-                className="flex-1 transition-transform hover:scale-y-110"
-                style={{ backgroundColor: item.colorHex }}
-              />
-            ))}
+          <div className="flex h-12 rounded-2xl overflow-hidden border border-black/10 bg-[var(--bg-studio)]">
+            {activeItems.length === 0 ? (
+              <div className="w-full h-full flex items-center justify-center font-mono text-[11px] text-[var(--ink-subtle)]">
+                Add clothes to reveal your Color DNA
+              </div>
+            ) : (
+              activeItems.map((item) => (
+                <Link
+                  key={item.id}
+                  href={`/wardrobe/${item.id}`}
+                  title={`${item.name} (${item.primaryColor})`}
+                  className="flex-1 transition-transform hover:scale-y-110"
+                  style={{ backgroundColor: item.colorHex }}
+                />
+              ))
+            )}
           </div>
         </section>
       </Reveal>
