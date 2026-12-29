@@ -18,6 +18,10 @@ import {
 } from "lucide-react";
 import { useWardrobe } from "@/lib/store";
 import { createStudioCutout } from "@/lib/background-remove";
+import {
+  extractIndividualGarments,
+  type ExtractedGarmentDraft,
+} from "@/lib/garment-crop";
 import { DEFAULT_COLLECTIONS } from "@/lib/types";
 import { cn, formatShortDate } from "@/lib/utils";
 import { PageTransition, springSnappy } from "@/components/MotionPrimitives";
@@ -30,6 +34,7 @@ export default function ItemDetailPage() {
     items,
     outfits,
     profile,
+    addItemsBulk,
     updateItem,
     deleteItem,
     toggleItemFavorite,
@@ -45,6 +50,30 @@ export default function ItemDetailPage() {
   const [draftNotes, setDraftNotes] = useState("");
   const [lentName, setLentName] = useState("");
   const [cleaningBg, setCleaningBg] = useState(false);
+  const [splitting, setSplitting] = useState(false);
+  const [splitStatus, setSplitStatus] = useState("");
+  const [splitDrafts, setSplitDrafts] = useState<ExtractedGarmentDraft[]>([]);
+
+  const handleSplitOutfit = async () => {
+    if (!item) return;
+    setSplitting(true);
+    setSplitStatus("Finding each garment...");
+    try {
+      const drafts = await extractIndividualGarments(item.imageUrl, (m) =>
+        setSplitStatus(m)
+      );
+      if (drafts.length === 0) {
+        showToast("Could not detect separate pieces in this photo");
+      } else {
+        setSplitDrafts(drafts);
+        showToast(`Split into ${drafts.length} separate pieces!`, "volt");
+      }
+    } catch {
+      showToast("Split failed — try again");
+    } finally {
+      setSplitting(false);
+    }
+  };
 
   const handleCleanBackground = async () => {
     if (!item) return;
@@ -143,21 +172,32 @@ export default function ItemDetailPage() {
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={springSnappy}
-          className="md:col-span-6 relative aspect-square rounded-[32px] bg-[var(--bg-studio)] border border-[var(--line)] overflow-hidden p-6 flex items-center justify-center"
+          className="md:col-span-6 relative aspect-square rounded-[32px] bg-[#F4F2EE] border border-[var(--line)] overflow-hidden p-5 flex items-center justify-center"
         >
-          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
+          <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain rounded-[18px]" />
           <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-white/88 backdrop-blur-sm border border-black/5 font-mono text-[11px] text-[#6f6a63]">
             {item.code}
           </span>
-          <button
-            type="button"
-            disabled={cleaningBg}
-            onClick={handleCleanBackground}
-            className="absolute top-4 right-4 h-8 px-3 rounded-full bg-white/90 hover:bg-white border border-black/8 text-[11px] font-medium text-[#111110] inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
-          >
-            <Scissors className="w-3.5 h-3.5" />
-            {cleaningBg ? "Cleaning..." : "Clean BG"}
-          </button>
+          <div className="absolute top-4 right-4 flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={splitting}
+              onClick={handleSplitOutfit}
+              className="h-8 px-3 rounded-full bg-[#111110] hover:bg-[#232320] text-[var(--volt)] text-[11px] font-medium inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {splitting ? splitStatus || "Splitting..." : "Split Outfit"}
+            </button>
+            <button
+              type="button"
+              disabled={cleaningBg}
+              onClick={handleCleanBackground}
+              className="h-8 px-3 rounded-full bg-white/92 hover:bg-white border border-black/10 text-[11px] font-medium text-[#111110] inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
+            >
+              <Scissors className="w-3.5 h-3.5" />
+              {cleaningBg ? "Cleaning..." : "Clean BG"}
+            </button>
+          </div>
           {item.archived && (
             <span className="absolute bottom-4 left-4 px-3 py-1 rounded-full bg-[#111110] text-[var(--volt)] font-mono text-[10px] uppercase">
               Archived
@@ -415,6 +455,88 @@ export default function ItemDetailPage() {
           </div>
         </div>
       </div>
+
+      {splitDrafts.length > 0 && (
+        <section className="rounded-[28px] bg-[var(--bg-surface)] border border-[var(--line)] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-[22px] font-semibold">
+                Extracted {splitDrafts.length} Separate Pieces
+              </h2>
+              <p className="text-[12px] text-[var(--ink-muted)]">
+                Save each garment individually into your closet.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const chosen = splitDrafts.filter((d) => d.selected);
+                if (!chosen.length) return;
+                addItemsBulk(
+                  chosen.map((d) => ({
+                    name: d.name,
+                    imageUrl: d.imageUrl,
+                    category: d.category,
+                    subcategory: d.subcategory,
+                    primaryColor: d.primaryColor,
+                    colorHex: d.colorHex,
+                    pattern: d.pattern,
+                    fabric: d.fabric,
+                    seasons: d.seasons,
+                    occasions: d.occasions,
+                    brand: "",
+                    size: "M",
+                    price: 0,
+                    purchaseDate: new Date().toISOString().slice(0, 10),
+                    status: "clean",
+                    favorite: false,
+                    notes: d.notes,
+                    collections: ["Core Capsule"],
+                  }))
+                );
+                setSplitDrafts([]);
+                router.push("/wardrobe");
+              }}
+              className="h-10 px-5 rounded-full bg-[var(--volt)] text-[#111110] text-[13px] font-semibold cursor-pointer"
+            >
+              Save All ({splitDrafts.filter((d) => d.selected).length})
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {splitDrafts.map((d) => (
+              <div
+                key={d.id}
+                onClick={() =>
+                  setSplitDrafts((prev) =>
+                    prev.map((x) => (x.id === d.id ? { ...x, selected: !x.selected } : x))
+                  )
+                }
+                className={cn(
+                  "rounded-[20px] border p-2.5 space-y-2 cursor-pointer transition-all",
+                  d.selected
+                    ? "border-[var(--ink)] bg-[var(--bg-surface)]"
+                    : "border-[var(--line)] opacity-50"
+                )}
+              >
+                <div className="aspect-square rounded-[14px] bg-[#F4F2EE] p-2 flex items-center justify-center relative">
+                  <img src={d.imageUrl} alt={d.name} className="w-full h-full object-contain rounded-lg" />
+                  <span
+                    className={cn(
+                      "absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center",
+                      d.selected ? "bg-[#111110] text-[var(--volt)]" : "bg-white border border-black/20 text-transparent"
+                    )}
+                  >
+                    <Check className="w-3 h-3" strokeWidth={2.5} />
+                  </span>
+                </div>
+                <p className="text-[12px] font-medium line-clamp-1">{d.name}</p>
+                <p className="font-mono text-[10px] text-[var(--ink-muted)]">{d.subcategory}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {relatedOutfits.length > 0 && (
         <section className="space-y-4">

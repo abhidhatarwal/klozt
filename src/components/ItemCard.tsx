@@ -42,12 +42,12 @@ export function ItemCard({
           : "border-[var(--line)] hover:border-[var(--line-strong)] hover:shadow-[0_14px_34px_rgba(17,17,16,0.06)]"
       )}
     >
-      {/* Studio Image Stage — clean centered flat-lay cutout like Myntra */}
-      <div className={cn("relative w-full bg-[var(--bg-studio)] overflow-hidden p-3 flex items-center justify-center", compact ? "aspect-square p-2" : "aspect-[4/4.6]")}>
+      {/* Studio Image Stage — crisp warm studio paper in BOTH light & dark mode so black clothes pop */}
+      <div className={cn("relative w-full bg-[#F4F2EE] overflow-hidden p-2.5 flex items-center justify-center", compact ? "aspect-square p-2" : "aspect-[4/4.5]")}>
         <img
           src={item.imageUrl}
           alt={item.name}
-          className="w-full h-full object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]"
+          className="w-full h-full object-contain rounded-[14px] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
         />
 
         {/* Archival Code Label */}

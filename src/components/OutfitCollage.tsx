@@ -66,7 +66,7 @@ export function OutfitCollage({
             transition={{ ...springSoft, delay: idx * 0.045 }}
             whileHover={interactive ? { scale: 1.03, zIndex: 5 } : undefined}
             className={cn(
-              "relative rounded-[16px] bg-white/85 dark:bg-white/[0.06] overflow-hidden border border-black/[0.04] aspect-square p-2 flex items-center justify-center",
+              "relative rounded-[16px] bg-[#F4F2EE] overflow-hidden border border-black/[0.05] aspect-square p-2 flex items-center justify-center",
               shown.length === 3 && idx === 0 && "aspect-auto min-h-[200px]",
               spanClass
             )}
@@ -74,7 +74,7 @@ export function OutfitCollage({
             <img
               src={item.imageUrl}
               alt={item.name}
-              className="w-full h-full object-contain"
+              className="w-full h-full object-contain rounded-[10px]"
             />
             <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-white/88 backdrop-blur-sm text-[9px] font-mono uppercase tracking-[0.04em] text-[var(--ink-muted)] max-w-[85%] truncate">
               {item.subcategory}
