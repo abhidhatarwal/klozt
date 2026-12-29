@@ -5,12 +5,17 @@ export async function GET() {
   const hasOpenAI = Boolean(process.env.OPENAI_API_KEY);
   const hasSupabase = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
   );
 
   return NextResponse.json({
     liveAI: hasGemini || hasOpenAI,
-    provider: hasGemini ? "Gemini Vision" : hasOpenAI ? "OpenAI Vision" : "Smart Local Engine",
+    provider: hasGemini
+      ? "Gemini Vision"
+      : hasOpenAI
+        ? "OpenAI Vision"
+        : "Smart Local Engine",
     cloudSync: hasSupabase,
   });
 }

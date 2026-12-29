@@ -24,6 +24,7 @@ import {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { PageTransition } from "@/components/MotionPrimitives";
+import { CloudSyncCard } from "@/components/CloudSyncCard";
 
 interface AIStatus {
   liveAI: boolean;
@@ -154,6 +155,9 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+
+      {/* Supabase Auth & Cloud Sync */}
+      <CloudSyncCard />
 
       {/* Profile Form */}
       <form

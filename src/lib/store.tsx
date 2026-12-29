@@ -100,6 +100,7 @@ interface WardrobeContextValue {
   deleteWishlistItem: (id: string) => void;
   recordFeedback: (data: Omit<StyleFeedback, "id" | "createdAt">) => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
+  hydrateFromCloud: (data: Partial<PersistedState>) => void;
   refreshWeather: (cityOverride?: string) => Promise<void>;
   resetToStarter: () => void;
   clearAllData: () => void;
@@ -592,6 +593,17 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
     setProfile((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const hydrateFromCloud = useCallback((data: Partial<PersistedState>) => {
+    if (data.profile) setProfile((prev) => ({ ...prev, ...data.profile }));
+    if (Array.isArray(data.items) && data.items.length) setItems(data.items);
+    if (Array.isArray(data.outfits) && data.outfits.length) setOutfits(data.outfits);
+    if (Array.isArray(data.wearLogs) && data.wearLogs.length) setWearLogs(data.wearLogs);
+    if (Array.isArray(data.plannedLooks) && data.plannedLooks.length) setPlannedLooks(data.plannedLooks);
+    if (Array.isArray(data.packingLists) && data.packingLists.length) setPackingLists(data.packingLists);
+    if (Array.isArray(data.wishlist) && data.wishlist.length) setWishlist(data.wishlist);
+    if (Array.isArray(data.feedback) && data.feedback.length) setFeedback(data.feedback);
+  }, []);
+
   const resetToStarter = useCallback(() => {
     setItems(STARTER_ITEMS);
     setOutfits(STARTER_OUTFITS);
@@ -651,6 +663,7 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
       deleteWishlistItem,
       recordFeedback,
       updateProfile,
+      hydrateFromCloud,
       refreshWeather,
       resetToStarter,
       clearAllData,
@@ -690,6 +703,7 @@ export function WardrobeProvider({ children }: { children: React.ReactNode }) {
       deleteWishlistItem,
       recordFeedback,
       updateProfile,
+      hydrateFromCloud,
       refreshWeather,
       resetToStarter,
       clearAllData,
