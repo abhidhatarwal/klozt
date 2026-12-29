@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit, clientKey } from "@/lib/rate-limit";
 import { generateSmartOutfits } from "@/lib/stylist-engine";
-import type { Occasion, Vibe, WardrobeItem } from "@/lib/types";
+import type { Occasion, StyleFeedback, Vibe, WardrobeItem } from "@/lib/types";
 import { getSeasonFromTemp } from "@/lib/utils";
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit(`stylist:${clientKey(req.headers)}`, 25, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
   const body = await req.json().catch(() => ({}));
   const items: WardrobeItem[] = Array.isArray(body.items) ? body.items : [];
+  const feedback: StyleFeedback[] = Array.isArray(body.feedback) ? body.feedback : [];
   const occasion: Occasion = body.occasion || "casual";
   const vibe: Vibe = body.vibe || "minimal";
   const tempC = Number(body.tempC ?? 18);
@@ -133,6 +139,7 @@ ${catalog}`;
     prompt,
     count: 3,
     seed,
+    feedback,
   });
 
   return NextResponse.json({ outfits, engine: "smart-local" });

@@ -1,23 +1,32 @@
 import type {
   Occasion,
   Season,
+  StyleFeedback,
   SuggestedOutfit,
   Vibe,
   WardrobeItem,
 } from "./types";
 import { getSeasonFromTemp } from "./utils";
 
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return [180, 180, 180];
+  const n = parseInt(clean, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
 function hexLuminance(hex: string): number {
-  const c = hex.replace("#", "");
-  if (c.length !== 6) return 128;
-  const n = parseInt(c, 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
+  const [r, g, b] = hexToRgb(hex);
   return 0.299 * r + 0.587 * g + 0.114 * b;
 }
 
-function isNeutral(name: string, hex: string): boolean {
+export function colorDistance(hexA: string, hexB: string): number {
+  const [r1, g1, b1] = hexToRgb(hexA);
+  const [r2, g2, b2] = hexToRgb(hexB);
+  return Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
+}
+
+export function isNeutralColor(name: string, hex: string): boolean {
   const lower = name.toLowerCase();
   if (
     /black|white|cream|ecru|grey|gray|charcoal|beige|sand|tan|brown|espresso|silver|slate/.test(
@@ -26,22 +35,91 @@ function isNeutral(name: string, hex: string): boolean {
   ) {
     return true;
   }
-  const c = hex.replace("#", "");
-  if (c.length !== 6) return true;
-  const n = parseInt(c, 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
+  const [r, g, b] = hexToRgb(hex);
   return Math.max(r, g, b) - Math.min(r, g, b) < 28;
 }
 
-function scoreColorPair(a: WardrobeItem, b: WardrobeItem): number {
-  const aNeu = isNeutral(a.primaryColor, a.colorHex);
-  const bNeu = isNeutral(b.primaryColor, b.colorHex);
+export function scoreColorPair(
+  a: { primaryColor: string; colorHex: string },
+  b: { primaryColor: string; colorHex: string }
+): number {
+  const aNeu = isNeutralColor(a.primaryColor, a.colorHex);
+  const bNeu = isNeutralColor(b.primaryColor, b.colorHex);
   const lumDiff = Math.abs(hexLuminance(a.colorHex) - hexLuminance(b.colorHex));
-  if (aNeu && bNeu) return lumDiff > 55 ? 16 : 12; // tonal vs crisp contrast
-  if (aNeu || bNeu) return 15; // one neutral + one accent color
+  if (aNeu && bNeu) return lumDiff > 55 ? 16 : 12;
+  if (aNeu || bNeu) return 15;
   return 9;
+}
+
+export function findPotentialDuplicates(
+  items: WardrobeItem[],
+  category: WardrobeItem["category"],
+  colorHex: string,
+  subcategory?: string
+): WardrobeItem[] {
+  return items.filter((it) => {
+    if (it.archived) return false;
+    if (it.category !== category) return false;
+    const dist = colorDistance(it.colorHex, colorHex);
+    const sameSub =
+      subcategory &&
+      it.subcategory.toLowerCase() === subcategory.toLowerCase();
+    return dist < 48 || (sameSub && dist < 72);
+  });
+}
+
+export function evaluateShoppingItem(
+  candidate: {
+    category: WardrobeItem["category"];
+    primaryColor: string;
+    colorHex: string;
+    subcategory: string;
+  },
+  items: WardrobeItem[]
+) {
+  const active = items.filter((i) => !i.archived);
+  const duplicates = findPotentialDuplicates(
+    active,
+    candidate.category,
+    candidate.colorHex,
+    candidate.subcategory
+  );
+
+  // Find best complementary items from OTHER categories
+  const complementary = active
+    .filter((i) => i.category !== candidate.category)
+    .map((i) => ({
+      item: i,
+      s: scoreColorPair(candidate, i),
+    }))
+    .sort((a, b) => b.s - a.s);
+
+  const avgHarmony = complementary.length
+    ? complementary.slice(0, 6).reduce((acc, x) => acc + x.s, 0) /
+      Math.min(6, complementary.length)
+    : 12;
+
+  const duplicatePenalty = duplicates.length * 14;
+  const score = Math.max(
+    32,
+    Math.min(98, Math.round((avgHarmony / 16) * 92 + 6 - duplicatePenalty))
+  );
+
+  const verdict =
+    duplicates.length >= 2
+      ? "Strong Duplicate — probably skip unless upgrading quality."
+      : duplicates.length === 1
+        ? "Similar piece already owned — worth it only if the fit/fabric is better."
+        : score >= 82
+          ? "High-impact gap filler — blends effortlessly with your closet."
+          : "Works as an accent piece — style with your neutral anchors.";
+
+  return {
+    score,
+    duplicates,
+    matchingItems: complementary.slice(0, 6).map((x) => x.item),
+    verdict,
+  };
 }
 
 const LOOK_NAMES: Record<Occasion, string[]> = {
@@ -100,6 +178,7 @@ export interface GenerateOptions {
   prompt?: string;
   count?: number;
   seed?: number;
+  feedback?: StyleFeedback[];
 }
 
 export function generateSmartOutfits(opts: GenerateOptions): SuggestedOutfit[] {
@@ -113,19 +192,29 @@ export function generateSmartOutfits(opts: GenerateOptions): SuggestedOutfit[] {
     prompt = "",
     count = 3,
     seed = Date.now(),
+    feedback = [],
   } = opts;
 
+  const activeItems = items.filter((i) => !i.archived && !i.lentTo);
   const season = getSeasonFromTemp(tempC);
   const rand = seededRandom(seed);
   const lowerPrompt = prompt.toLowerCase();
 
-  // Prefer clean items; fall back to all items if closet is small or mostly in laundry
-  const cleanPool = items.filter((i) => i.status === "clean");
-  const pool = cleanPool.length >= 3 ? cleanPool : items;
+  const cleanPool = activeItems.filter((i) => i.status === "clean");
+  const pool = cleanPool.length >= 3 ? cleanPool : activeItems;
 
   const mustInclude = mustIncludeId
     ? items.find((i) => i.id === mustIncludeId) ?? null
     : null;
+
+  // Build affinity map from user thumbs up/down feedback
+  const affinity = new Map<string, number>();
+  for (const fb of feedback) {
+    const delta = fb.sentiment === "up" ? 6 : -5;
+    for (const id of fb.itemIds) {
+      affinity.set(id, (affinity.get(id) ?? 0) + delta);
+    }
+  }
 
   const byCat = (cat: WardrobeItem["category"]) =>
     pool.filter((i) => i.category === cat);
@@ -137,21 +226,38 @@ export function generateSmartOutfits(opts: GenerateOptions): SuggestedOutfit[] {
   const shoes = byCat("shoes");
   const accessories = byCat("accessory");
 
-  const needLayer = tempC <= 21 || isRainy || vibe === "layered" || /layer|jacket|cold|rain|hoodie/.test(lowerPrompt);
+  const needLayer =
+    tempC <= 21 ||
+    isRainy ||
+    vibe === "layered" ||
+    /layer|jacket|cold|rain|hoodie|warm/.test(lowerPrompt);
 
   function pickScore(item: WardrobeItem): number {
-    let s = 10 + rand() * 8;
+    let s = 10 + rand() * 8 + (affinity.get(item.id) ?? 0);
     if (item.occasions.includes(occasion)) s += 16;
     if (item.seasons.includes(season) || item.seasons.includes("all")) s += 10;
     if (item.favorite) s += 5;
     if (item.status === "clean") s += 8;
     if (lowerPrompt) {
-      const hay = `${item.name} ${item.subcategory} ${item.primaryColor} ${item.fabric} ${item.notes}`.toLowerCase();
+      const hay =
+        `${item.name} ${item.subcategory} ${item.primaryColor} ${item.fabric} ${item.notes}`.toLowerCase();
       for (const word of lowerPrompt.split(/\s+/)) {
         if (word.length > 2 && hay.includes(word)) s += 12;
       }
-      if (/comfy|cozy|chill/.test(lowerPrompt) && /hoodie|tee|cargo|sneaker|jean/.test(hay)) s += 10;
-      if (/sharp|clean|smart|dinner|elevated/.test(lowerPrompt) && /trouser|loafer|bomber|wool/.test(hay)) s += 12;
+      if (
+        /comfy|cozy|chill/.test(lowerPrompt) &&
+        /hoodie|tee|cargo|sneaker|jean/.test(hay)
+      )
+        s += 10;
+      if (
+        /sharp|clean|smart|dinner|elevated/.test(lowerPrompt) &&
+        /trouser|loafer|bomber|wool/.test(hay)
+      )
+        s += 12;
+      if (/dark|black|moody/.test(lowerPrompt) && /black|charcoal|espresso/.test(hay))
+        s += 14;
+      if (/light|bright|cream/.test(lowerPrompt) && /cream|white|ecru|sand/.test(hay))
+        s += 14;
     }
     return s;
   }
@@ -168,7 +274,9 @@ export function generateSmartOutfits(opts: GenerateOptions): SuggestedOutfit[] {
     const pickFrom = (list: WardrobeItem[], preferIndex = attempt) => {
       if (!list.length) return null;
       const ranked = rank(list);
-      const idx = (preferIndex + Math.floor(rand() * Math.min(2, ranked.length))) % ranked.length;
+      const idx =
+        (preferIndex + Math.floor(rand() * Math.min(2, ranked.length))) %
+        ranked.length;
       return ranked[idx];
     };
 
@@ -280,14 +388,15 @@ export interface GapInsight {
 }
 
 export function analyzeWardrobeGaps(items: WardrobeItem[]): GapInsight[] {
+  const active = items.filter((i) => !i.archived);
   const insights: GapInsight[] = [];
-  const counts = items.reduce<Record<string, number>>((acc, item) => {
+  const counts = active.reduce<Record<string, number>>((acc, item) => {
     acc[item.category] = (acc[item.category] ?? 0) + 1;
     return acc;
   }, {});
 
   const hasColor = (regex: RegExp) =>
-    items.some((i) => regex.test(i.primaryColor.toLowerCase()));
+    active.some((i) => regex.test(i.primaryColor.toLowerCase()));
 
   if ((counts.top ?? 0) <= 3) {
     insights.push({
@@ -299,30 +408,80 @@ export function analyzeWardrobeGaps(items: WardrobeItem[]): GapInsight[] {
   if ((counts.outerwear ?? 0) < 2) {
     insights.push({
       title: "Second lightweight jacket",
-      reason: "A dark leather blouson or unstructured overshirt gives your evening looks a sharper contrast to casual outerwear.",
+      reason:
+        "A dark leather blouson or unstructured overshirt gives your evening looks a sharper contrast to casual outerwear.",
       impact: "+6 evening looks",
     });
   }
-  if (!hasColor(/navy|cobalt|blue/) || !hasColor(/burgundy|rust|rose|green|olive/)) {
+  if (
+    !hasColor(/navy|cobalt|blue/) ||
+    !hasColor(/burgundy|rust|rose|green|olive/)
+  ) {
     insights.push({
       title: "Subtle accent knit or cap",
-      reason: "Your closet leans heavily on refined neutrals. One deep burgundy, cobalt, or forest accent unlocks instant visual focus.",
+      reason:
+        "Your closet leans heavily on refined neutrals. One deep burgundy, cobalt, or forest accent unlocks instant visual focus.",
       impact: "Higher variety",
     });
   }
   if ((counts.accessory ?? 0) < 2) {
     insights.push({
       title: "Sunglasses or minimal silver jewelry",
-      reason: "Micro accessories shift a repeat basic outfit from 7/10 to 9.5/10 without buying more clothes.",
+      reason:
+        "Micro accessories shift a repeat basic outfit from 7/10 to 9.5/10 without buying more clothes.",
       impact: "Instant polish",
     });
   }
   if (!insights.length) {
     insights.push({
       title: "Capsule well balanced",
-      reason: "Every core category is covered with versatile neutral anchors. Focus on wearing least-used items first.",
+      reason:
+        "Every core category is covered with versatile neutral anchors. Focus on wearing least-used items first.",
       impact: "Low cost/wear",
     });
   }
   return insights.slice(0, 3);
+}
+
+/**
+ * Generates a minimal capsule packing list from the user's wardrobe for a trip.
+ */
+export function generatePackingList(
+  items: WardrobeItem[],
+  days: number,
+  tempC: number,
+  isRainy: boolean
+): string[] {
+  const pool = items.filter((i) => !i.archived && !i.lentTo);
+  const season = getSeasonFromTemp(tempC);
+  const byCat = (cat: WardrobeItem["category"]) =>
+    pool
+      .filter((i) => i.category === cat)
+      .sort((a, b) => {
+        const aScore =
+          (a.seasons.includes(season) || a.seasons.includes("all") ? 5 : 0) +
+          (a.favorite ? 3 : 0) +
+          (a.status === "clean" ? 4 : 0);
+        const bScore =
+          (b.seasons.includes(season) || b.seasons.includes("all") ? 5 : 0) +
+          (b.favorite ? 3 : 0) +
+          (b.status === "clean" ? 4 : 0);
+        return bScore - aScore;
+      });
+
+  const topsCount = Math.min(Math.max(2, Math.ceil(days * 0.75)), 6);
+  const bottomsCount = Math.min(Math.max(1, Math.ceil(days / 2.5)), 4);
+  const outerCount = tempC <= 21 || isRainy ? 2 : 1;
+  const shoesCount = days >= 3 ? 2 : 1;
+
+  const picked = [
+    ...byCat("top").slice(0, topsCount),
+    ...byCat("bottom").slice(0, bottomsCount),
+    ...byCat("dress").slice(0, Math.min(1, days >= 3 ? 1 : 0)),
+    ...byCat("outerwear").slice(0, outerCount),
+    ...byCat("shoes").slice(0, shoesCount),
+    ...byCat("accessory").slice(0, 2),
+  ];
+
+  return Array.from(new Set(picked.map((p) => p.id)));
 }

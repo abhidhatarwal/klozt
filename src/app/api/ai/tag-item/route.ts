@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit, clientKey } from "@/lib/rate-limit";
 import type { Category, Occasion, Season } from "@/lib/types";
 
 interface TagResult {
@@ -142,6 +143,10 @@ function parseJsonBlock(raw: string): Record<string, unknown> | null {
 }
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit(`tag:${clientKey(req.headers)}`, 25, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
   const body = await req.json().catch(() => ({}));
   const imageUrl: string = body.imageUrl || "";
   const filename: string = body.filename || "";

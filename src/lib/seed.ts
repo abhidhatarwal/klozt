@@ -1,9 +1,23 @@
-import type { Outfit, UserProfile, WardrobeItem, WearLog } from "./types";
+import type {
+  Outfit,
+  PlannedLook,
+  UserProfile,
+  WardrobeItem,
+  WearLog,
+  WishlistItem,
+} from "./types";
+import { DEFAULT_COLLECTIONS } from "./types";
 
 function daysAgoIso(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() - days);
   return d.toISOString();
+}
+
+function daysAheadKey(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
 }
 
 export const DEFAULT_PROFILE: UserProfile = {
@@ -12,6 +26,12 @@ export const DEFAULT_PROFILE: UserProfile = {
   currency: "USD",
   tempUnit: "C",
   preferredVibes: ["minimal", "baggy", "quiet-luxury"],
+  theme: "light",
+  colorSeason: "Neutral / All",
+  silhouette: "relaxed",
+  heightCm: 176,
+  autoLaundryPrompt: true,
+  customCollections: DEFAULT_COLLECTIONS,
 };
 
 export const STARTER_ITEMS: WardrobeItem[] = [
@@ -34,6 +54,10 @@ export const STARTER_ITEMS: WardrobeItem[] = [
     purchaseDate: "2026-04-12",
     status: "clean",
     wearCount: 24,
+    wearsSinceWash: 0,
+    maxWearsBeforeLaundry: 1,
+    careNotes: "Cold wash inside-out, hang dry.",
+    collections: ["Core Capsule", "College / Work", "Travel"],
     lastWornAt: daysAgoIso(2),
     favorite: true,
     notes: "Perfect drape on wide-leg trousers. Drop shoulder.",
@@ -58,6 +82,10 @@ export const STARTER_ITEMS: WardrobeItem[] = [
     purchaseDate: "2026-02-20",
     status: "clean",
     wearCount: 18,
+    wearsSinceWash: 2,
+    maxWearsBeforeLaundry: 3,
+    careNotes: "Wash cold with darks, flat dry.",
+    collections: ["Core Capsule", "Weekend"],
     lastWornAt: daysAgoIso(4),
     favorite: true,
     notes: "Slightly cropped waistband, layers effortlessly under bomber.",
@@ -82,6 +110,10 @@ export const STARTER_ITEMS: WardrobeItem[] = [
     purchaseDate: "2026-01-18",
     status: "clean",
     wearCount: 14,
+    wearsSinceWash: 3,
+    maxWearsBeforeLaundry: 8,
+    careNotes: "Spot clean or gentle cycle.",
+    collections: ["Core Capsule", "Evening", "Travel"],
     lastWornAt: daysAgoIso(1),
     favorite: true,
     notes: "Hero layering piece for cool evenings.",
@@ -106,6 +138,10 @@ export const STARTER_ITEMS: WardrobeItem[] = [
     purchaseDate: "2025-11-05",
     status: "clean",
     wearCount: 16,
+    wearsSinceWash: 2,
+    maxWearsBeforeLaundry: 5,
+    careNotes: "Steam between wears. Dry clean only.",
+    collections: ["Core Capsule", "College / Work", "Evening"],
     lastWornAt: daysAgoIso(3),
     favorite: true,
     notes: "Instantly elevates any basic tee or hoodie.",
@@ -130,6 +166,10 @@ export const STARTER_ITEMS: WardrobeItem[] = [
     purchaseDate: "2026-03-08",
     status: "clean",
     wearCount: 21,
+    wearsSinceWash: 4,
+    maxWearsBeforeLaundry: 6,
+    careNotes: "Air out after wearing. Wash sparingly.",
+    collections: ["Weekend", "Travel"],
     lastWornAt: daysAgoIso(2),
     favorite: true,
     notes: "Relaxed break over retro court sneakers.",
@@ -154,6 +194,10 @@ export const STARTER_ITEMS: WardrobeItem[] = [
     purchaseDate: "2026-06-14",
     status: "laundry",
     wearCount: 5,
+    wearsSinceWash: 4,
+    maxWearsBeforeLaundry: 3,
+    careNotes: "Cold wash with whites.",
+    collections: ["Weekend"],
     lastWornAt: daysAgoIso(48),
     favorite: false,
     notes: "Great tonal pairing with cream tee and olive bomber.",
@@ -178,6 +222,10 @@ export const STARTER_ITEMS: WardrobeItem[] = [
     purchaseDate: "2026-01-29",
     status: "clean",
     wearCount: 32,
+    wearsSinceWash: 0,
+    maxWearsBeforeLaundry: 99,
+    careNotes: "Wipe midsoles weekly. Cedar shoe trees.",
+    collections: ["Core Capsule", "Weekend", "Travel"],
     lastWornAt: daysAgoIso(1),
     favorite: true,
     notes: "Daily driver. Matches literally everything in the capsule.",
@@ -202,6 +250,10 @@ export const STARTER_ITEMS: WardrobeItem[] = [
     purchaseDate: "2026-05-02",
     status: "clean",
     wearCount: 9,
+    wearsSinceWash: 0,
+    maxWearsBeforeLaundry: 99,
+    careNotes: "Condition leather every 2 months.",
+    collections: ["College / Work", "Evening"],
     lastWornAt: daysAgoIso(9),
     favorite: false,
     notes: "Pair with white ribbed socks and pleated trousers.",
@@ -226,6 +278,10 @@ export const STARTER_ITEMS: WardrobeItem[] = [
     purchaseDate: "2026-03-21",
     status: "clean",
     wearCount: 28,
+    wearsSinceWash: 0,
+    maxWearsBeforeLaundry: 99,
+    careNotes: "Store stuffed in dust bag.",
+    collections: ["Core Capsule", "Evening", "Travel"],
     lastWornAt: daysAgoIso(1),
     favorite: true,
     notes: "Fits phone, keys, sunglasses, and earbuds cleanly.",
@@ -313,6 +369,7 @@ export const STARTER_WEAR_LOGS: WearLog[] = [
     ],
     weatherTemp: 16,
     note: "Felt effortlessly put-together all afternoon.",
+    rating: "up",
   },
   {
     id: "log-2",
@@ -353,3 +410,35 @@ export const STARTER_WEAR_LOGS: WearLog[] = [
     weatherTemp: 21,
   },
 ];
+
+export const STARTER_PLANNED: PlannedLook[] = [
+  {
+    id: "plan-1",
+    date: daysAheadKey(1),
+    event: "Studio / Coffee",
+    outfitName: "Kyoto Coffee Run",
+    outfitId: "outfit-coffee-run",
+    itemIds: [
+      "item-cream-tee",
+      "item-olive-bomber",
+      "item-charcoal-trousers",
+      "item-white-sneakers",
+    ],
+  },
+  {
+    id: "plan-2",
+    date: daysAheadKey(3),
+    event: "Dinner Out",
+    outfitName: "After-Hours Gallery",
+    outfitId: "outfit-gallery-evening",
+    itemIds: [
+      "item-cream-tee",
+      "item-olive-bomber",
+      "item-charcoal-trousers",
+      "item-black-loafers",
+      "item-crossbody-bag",
+    ],
+  },
+];
+
+export const STARTER_WISHLIST: WishlistItem[] = [];

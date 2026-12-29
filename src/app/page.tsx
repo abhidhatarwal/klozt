@@ -6,12 +6,16 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   Bookmark,
+  Calendar,
   Check,
   CloudRain,
   CloudSun,
+  Layers,
   Plus,
   RefreshCw,
+  Share2,
   Shirt,
+  ShoppingBag,
   Sparkles,
   Sun,
   WashingMachine,
@@ -27,6 +31,7 @@ import {
 } from "@/lib/utils";
 import { OutfitCollage } from "@/components/OutfitCollage";
 import { ItemCard } from "@/components/ItemCard";
+import { ShareCardModal } from "@/components/ShareCardModal";
 import {
   editorialEase,
   PageTransition,
@@ -39,8 +44,10 @@ export default function HomePage() {
     hydrated,
     items,
     outfits,
+    plannedLooks,
     profile,
     weather,
+    feedback,
     toggleItemFavorite,
     setItemStatus,
     saveOutfit,
@@ -49,22 +56,25 @@ export default function HomePage() {
 
   const [shuffleSeed, setShuffleSeed] = useState(11);
   const [wornToday, setWornToday] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
+  const activeItems = useMemo(() => items.filter((i) => !i.archived), [items]);
   const tempC = weather?.tempC ?? 17;
   const isRainy = weather?.isRainy ?? false;
 
   const suggestions = useMemo(() => {
-    if (items.length < 2) return [];
+    if (activeItems.length < 2) return [];
     return generateSmartOutfits({
-      items,
+      items: activeItems,
       occasion: "casual",
       vibe: profile.preferredVibes[0] ?? "minimal",
       tempC,
       isRainy,
       count: 3,
       seed: shuffleSeed,
+      feedback,
     });
-  }, [items, profile.preferredVibes, tempC, isRainy, shuffleSeed]);
+  }, [activeItems, feedback, profile.preferredVibes, tempC, isRainy, shuffleSeed]);
 
   const activeFit = suggestions[0] ?? null;
   const activeFitItems = useMemo(() => {
@@ -75,28 +85,29 @@ export default function HomePage() {
   }, [activeFit, items]);
 
   const cleanItems = useMemo(
-    () => items.filter((i) => i.status === "clean"),
-    [items]
+    () => activeItems.filter((i) => i.status === "clean"),
+    [activeItems]
   );
   const laundryItems = useMemo(
-    () => items.filter((i) => i.status !== "clean"),
-    [items]
+    () => activeItems.filter((i) => i.status !== "clean"),
+    [activeItems]
   );
+  const nextPlanned = useMemo(() => plannedLooks[0] ?? null, [plannedLooks]);
 
   const stats = useMemo(() => {
-    const totalValue = items.reduce((s, i) => s + (i.price || 0), 0);
-    const totalWears = items.reduce((s, i) => s + i.wearCount, 0);
-    const pricedItems = items.filter((i) => i.price > 0);
+    const totalValue = activeItems.reduce((s, i) => s + (i.price || 0), 0);
+    const totalWears = activeItems.reduce((s, i) => s + i.wearCount, 0);
+    const pricedItems = activeItems.filter((i) => i.price > 0);
     const avgCpw =
       pricedItems.length > 0
         ? pricedItems.reduce((s, i) => s + costPerWear(i.price, i.wearCount), 0) /
           pricedItems.length
         : 0;
-    const cleanPct = items.length
-      ? Math.round((cleanItems.length / items.length) * 100)
+    const cleanPct = activeItems.length
+      ? Math.round((cleanItems.length / activeItems.length) * 100)
       : 100;
     return { totalValue, totalWears, avgCpw, cleanPct };
-  }, [items, cleanItems.length]);
+  }, [activeItems, cleanItems.length]);
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
@@ -112,35 +123,6 @@ export default function HomePage() {
   }, [activeFit, outfits]);
 
   const WeatherIcon = isRainy ? CloudRain : tempC >= 24 ? Sun : CloudSun;
-
-  const handleShuffle = () => {
-    setWornToday(false);
-    setShuffleSeed((s) => s + 17);
-  };
-
-  const handleWearFit = () => {
-    if (!activeFit) return;
-    logWearOutfit({
-      outfitName: activeFit.name,
-      itemIds: activeFit.itemIds,
-      note: `${formatTemp(tempC, profile.tempUnit)} · ${weather?.condition ?? "Clear"}`,
-    });
-    setWornToday(true);
-  };
-
-  const handleSaveFit = () => {
-    if (!activeFit || alreadySaved) return;
-    saveOutfit({
-      name: activeFit.name,
-      itemIds: activeFit.itemIds,
-      occasion: activeFit.occasion,
-      vibe: activeFit.vibe,
-      season: activeFit.season,
-      aiReasoning: activeFit.reasoning,
-      score: activeFit.score,
-      source: "ai",
-    });
-  };
 
   const dateLabel = new Date().toLocaleDateString("en-US", {
     weekday: "short",
@@ -159,7 +141,7 @@ export default function HomePage() {
 
   return (
     <PageTransition className="space-y-8 sm:space-y-10">
-      {/* Editorial Greeting + Weather Pill */}
+      {/* Greeting + Weather */}
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted)] mb-1.5">
@@ -192,12 +174,11 @@ export default function HomePage() {
         </Link>
       </section>
 
-      {/* Hero Outfit of the Day Card */}
+      {/* Hero Outfit of the Day */}
       <section>
         {activeFit && activeFitItems.length > 0 ? (
           <div className="rounded-[32px] bg-[var(--bg-surface)] border border-[var(--line)] p-4 sm:p-6 shadow-[0_18px_50px_rgba(17,17,16,0.045)]">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              {/* Animated Collage Stage */}
               <div className="lg:col-span-7">
                 <AnimatePresence mode="wait">
                   <motion.div
@@ -216,11 +197,10 @@ export default function HomePage() {
                 </AnimatePresence>
               </div>
 
-              {/* Stylist Brief & Actions */}
               <div className="lg:col-span-5 flex flex-col justify-between gap-6 px-1 sm:px-2">
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--volt)] text-[var(--ink)] font-mono text-[10px] font-medium uppercase tracking-[0.08em]">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--volt)] text-[#111110] font-mono text-[10px] font-medium uppercase tracking-[0.08em]">
                       <Sparkles className="w-3 h-3" strokeWidth={2.2} />
                       Fit of the Day
                     </span>
@@ -253,7 +233,6 @@ export default function HomePage() {
                     </motion.div>
                   </AnimatePresence>
 
-                  {/* Color Story Dots */}
                   <div className="flex items-center gap-2 pt-1">
                     <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--ink-subtle)]">
                       Palette
@@ -263,7 +242,7 @@ export default function HomePage() {
                         <span
                           key={it.id}
                           title={`${it.primaryColor} · ${it.name}`}
-                          className="w-5 h-5 rounded-full border-2 border-white shadow-sm"
+                          className="w-5 h-5 rounded-full border-2 border-[var(--bg-surface)] shadow-sm"
                           style={{ backgroundColor: it.colorHex }}
                         />
                       ))}
@@ -271,27 +250,33 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* Action Row */}
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-center gap-2">
                     <motion.button
                       whileTap={{ scale: 0.96 }}
-                      onClick={handleWearFit}
+                      onClick={() => {
+                        logWearOutfit({
+                          outfitName: activeFit.name,
+                          itemIds: activeFit.itemIds,
+                          note: `${formatTemp(tempC, profile.tempUnit)} · ${weather?.condition ?? "Clear"}`,
+                        });
+                        setWornToday(true);
+                      }}
                       className={cn(
                         "flex-1 h-12 rounded-full text-[14px] font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer",
                         wornToday
                           ? "bg-[var(--sage)] text-[var(--sage-ink)]"
-                          : "bg-[var(--ink)] text-white hover:bg-[#232320]"
+                          : "bg-[var(--ink)] text-[var(--bg-canvas)]"
                       )}
                     >
                       {wornToday ? (
                         <>
                           <Check className="w-4 h-4" strokeWidth={2.5} />
-                          Logged for Today
+                          Logged
                         </>
                       ) : (
                         <>
-                          Wear This Today
+                          Wear Today
                           <ArrowRight className="w-4 h-4 text-[var(--volt)]" />
                         </>
                       )}
@@ -299,60 +284,67 @@ export default function HomePage() {
 
                     <motion.button
                       whileTap={{ scale: 0.92 }}
-                      onClick={handleSaveFit}
+                      onClick={() => setShareOpen(true)}
+                      className="w-12 h-12 rounded-full bg-[var(--bg-studio)] border border-[var(--line)] flex items-center justify-center hover:border-[var(--line-strong)] cursor-pointer"
+                      aria-label="Share 9:16 fit card"
+                    >
+                      <Share2 className="w-4 h-4" />
+                    </motion.button>
+
+                    <motion.button
+                      whileTap={{ scale: 0.92 }}
                       disabled={alreadySaved}
+                      onClick={() =>
+                        saveOutfit({
+                          name: activeFit.name,
+                          itemIds: activeFit.itemIds,
+                          occasion: activeFit.occasion,
+                          vibe: activeFit.vibe,
+                          season: activeFit.season,
+                          aiReasoning: activeFit.reasoning,
+                          score: activeFit.score,
+                          source: "ai",
+                        })
+                      }
                       className={cn(
-                        "w-12 h-12 rounded-full border flex items-center justify-center transition-colors cursor-pointer",
+                        "w-12 h-12 rounded-full border flex items-center justify-center cursor-pointer",
                         alreadySaved
-                          ? "bg-[var(--bg-studio)] border-[var(--line)] text-[var(--ink)]"
-                          : "bg-white border-[var(--line-strong)] hover:bg-[var(--bg-studio)]"
+                          ? "bg-[var(--bg-studio)] border-[var(--line)]"
+                          : "bg-[var(--bg-surface)] border-[var(--line-strong)]"
                       )}
                       aria-label="Save look"
                     >
                       <Bookmark
                         className={cn("w-4 h-4", alreadySaved && "fill-[var(--ink)]")}
-                        strokeWidth={2}
                       />
                     </motion.button>
 
                     <motion.button
                       whileTap={{ rotate: 180, scale: 0.92 }}
                       transition={springSnappy}
-                      onClick={handleShuffle}
-                      className="w-12 h-12 rounded-full bg-[var(--bg-studio)] border border-[var(--line)] flex items-center justify-center hover:border-[var(--line-strong)] transition-colors cursor-pointer"
+                      onClick={() => {
+                        setWornToday(false);
+                        setShuffleSeed((s) => s + 17);
+                      }}
+                      className="w-12 h-12 rounded-full bg-[var(--bg-studio)] border border-[var(--line)] flex items-center justify-center cursor-pointer"
                       aria-label="Shuffle outfit"
                     >
-                      <RefreshCw className="w-4 h-4" strokeWidth={2} />
+                      <RefreshCw className="w-4 h-4" />
                     </motion.button>
                   </div>
-
-                  <Link
-                    href="/stylist"
-                    className="inline-flex items-center justify-center gap-1.5 py-2 text-[12px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
-                  >
-                    Open full AI Stylist for occasions & prompts
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
                 </div>
               </div>
             </div>
           </div>
         ) : (
           <div className="rounded-[32px] bg-[var(--bg-surface)] border border-dashed border-[var(--line-strong)] p-10 text-center space-y-4">
-            <div className="w-14 h-14 mx-auto rounded-full bg-[var(--bg-studio)] flex items-center justify-center">
-              <Shirt className="w-6 h-6 text-[var(--ink-muted)]" />
-            </div>
-            <div>
-              <h2 className="font-display text-[22px] font-semibold">
-                Your rack is empty
-              </h2>
-              <p className="text-[14px] text-[var(--ink-muted)] mt-1">
-                Upload at least 2 pieces to unlock daily AI outfit drops.
-              </p>
-            </div>
+            <Shirt className="w-8 h-8 mx-auto text-[var(--ink-muted)]" />
+            <h2 className="font-display text-[22px] font-semibold">
+              Your rack is empty
+            </h2>
             <Link
               href="/wardrobe/add"
-              className="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-[var(--ink)] text-white text-[13px] font-medium"
+              className="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-[var(--ink)] text-[var(--bg-canvas)] text-[13px] font-medium"
             >
               <Plus className="w-4 h-4 text-[var(--volt)]" />
               Scan First Piece
@@ -361,30 +353,40 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* Minimalist KPI Strip */}
+      {/* Quick Studio Shortcuts (especially handy on mobile) */}
+      <Reveal delay={0.05}>
+        <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {[
+            { href: "/wardrobe/add", label: "Batch Scan", sub: "Multi-photo + URL", icon: Plus },
+            { href: "/outfits", label: "Moodboard", sub: "Freeform canvas", icon: Layers },
+            { href: "/plan", label: "Plan & Trips", sub: nextPlanned ? `Next: ${nextPlanned.event}` : "Calendar & pack", icon: Calendar },
+            { href: "/check", label: "Should I Buy?", sub: "Dup check + wishlist", icon: ShoppingBag },
+          ].map(({ href, label, sub, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="rounded-[22px] bg-[var(--bg-surface)] border border-[var(--line)] hover:border-[var(--line-strong)] p-3.5 flex items-center gap-3 transition-all group"
+            >
+              <span className="w-10 h-10 rounded-2xl bg-[var(--bg-studio)] group-hover:bg-[var(--volt)] group-hover:text-[#111110] flex items-center justify-center shrink-0 transition-colors">
+                <Icon className="w-4 h-4" strokeWidth={2} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[13px] font-semibold truncate">{label}</p>
+                <p className="text-[11px] text-[var(--ink-muted)] truncate">{sub}</p>
+              </div>
+            </Link>
+          ))}
+        </section>
+      </Reveal>
+
+      {/* KPI Strip */}
       <Reveal delay={0.08}>
         <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
-            {
-              label: "Total Pieces",
-              value: String(items.length),
-              sub: `${cleanItems.length} clean`,
-            },
-            {
-              label: "Closet Ready",
-              value: `${stats.cleanPct}%`,
-              sub: `${laundryItems.length} in care`,
-            },
-            {
-              label: "Avg Cost / Wear",
-              value: formatMoney(stats.avgCpw, profile.currency),
-              sub: `${stats.totalWears} total wears`,
-            },
-            {
-              label: "Archive Value",
-              value: formatMoney(stats.totalValue, profile.currency),
-              sub: `${outfits.length} saved looks`,
-            },
+            { label: "Total Pieces", value: String(activeItems.length), sub: `${cleanItems.length} clean` },
+            { label: "Closet Ready", value: `${stats.cleanPct}%`, sub: `${laundryItems.length} in care` },
+            { label: "Avg Cost / Wear", value: formatMoney(stats.avgCpw, profile.currency), sub: `${stats.totalWears} total wears` },
+            { label: "Archive Value", value: formatMoney(stats.totalValue, profile.currency), sub: `${outfits.length} saved looks` },
           ].map((stat) => (
             <div
               key={stat.label}
@@ -396,16 +398,14 @@ export default function HomePage() {
               <span className="font-display text-[26px] font-semibold tracking-[-0.03em] leading-none mt-1">
                 {stat.value}
               </span>
-              <span className="text-[11px] text-[var(--ink-subtle)]">
-                {stat.sub}
-              </span>
+              <span className="text-[11px] text-[var(--ink-subtle)]">{stat.sub}</span>
             </div>
           ))}
         </section>
       </Reveal>
 
-      {/* Recent Pieces Horizontal Shelf */}
-      {items.length > 0 && (
+      {/* Rotation Shelf */}
+      {activeItems.length > 0 && (
         <Reveal delay={0.14}>
           <section className="space-y-4">
             <div className="flex items-end justify-between">
@@ -419,15 +419,14 @@ export default function HomePage() {
               </div>
               <Link
                 href="/wardrobe"
-                className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)]"
               >
                 View all
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-              {items.slice(0, 4).map((item, i) => (
+              {activeItems.slice(0, 4).map((item, i) => (
                 <ItemCard
                   key={item.id}
                   item={item}
@@ -441,18 +440,17 @@ export default function HomePage() {
         </Reveal>
       )}
 
-      {/* Quick Laundry Care Strip */}
+      {/* Laundry Banner */}
       {laundryItems.length > 0 && (
         <Reveal delay={0.18}>
-          <section className="rounded-[24px] bg-[var(--amber)]/55 border border-[#825216]/12 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <section className="rounded-[24px] bg-[var(--amber)] border border-[#825216]/15 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <div className="w-10 h-10 rounded-full bg-white/80 flex items-center justify-center shrink-0">
-                <WashingMachine className="w-5 h-5 text-[var(--amber-ink)]" strokeWidth={1.8} />
+                <WashingMachine className="w-5 h-5 text-[#825216]" strokeWidth={1.8} />
               </div>
               <div>
                 <p className="text-[14px] font-medium text-[var(--amber-ink)]">
-                  {laundryItems.length}{" "}
-                  {laundryItems.length === 1 ? "piece" : "pieces"} out for care
+                  {laundryItems.length} {laundryItems.length === 1 ? "piece" : "pieces"} out for care
                 </p>
                 <p className="text-[12px] text-[var(--amber-ink)]/80">
                   {laundryItems.map((i) => i.name).join(" · ")}
@@ -461,15 +459,25 @@ export default function HomePage() {
             </div>
             <button
               type="button"
-              onClick={() =>
-                laundryItems.forEach((i) => setItemStatus(i.id, "clean"))
-              }
-              className="self-start sm:self-auto px-4 py-2 rounded-full bg-[var(--ink)] text-white text-[12px] font-medium hover:bg-[#232320] transition-colors cursor-pointer shrink-0"
+              onClick={() => laundryItems.forEach((i) => setItemStatus(i.id, "clean"))}
+              className="self-start sm:self-auto px-4 py-2 rounded-full bg-[#111110] text-white text-[12px] font-medium cursor-pointer shrink-0"
             >
               Mark All Clean
             </button>
           </section>
         </Reveal>
+      )}
+
+      {activeFit && (
+        <ShareCardModal
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          title={activeFit.name}
+          subtitle="FIT OF THE DAY"
+          items={activeFitItems}
+          score={activeFit.score}
+          reasoning={activeFit.reasoning}
+        />
       )}
     </PageTransition>
   );

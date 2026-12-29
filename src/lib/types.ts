@@ -27,6 +27,15 @@ export type Vibe =
   | "layered"
   | "bold";
 
+export type ColorSeason =
+  | "Neutral / All"
+  | "Warm Autumn"
+  | "Warm Spring"
+  | "Cool Winter"
+  | "Cool Summer";
+
+export type SilhouetteFit = "oversized" | "relaxed" | "tailored" | "cropped";
+
 export interface WardrobeItem {
   id: string;
   code: string;
@@ -50,6 +59,25 @@ export interface WardrobeItem {
   favorite: boolean;
   notes: string;
   createdAt: string;
+  // v2 fields (optional for seamless migration)
+  wearsSinceWash?: number;
+  maxWearsBeforeLaundry?: number;
+  careNotes?: string;
+  collections?: string[];
+  lentTo?: string | null;
+  lentAt?: string | null;
+  archived?: boolean;
+  archiveReason?: "sold" | "donated" | "retired" | null;
+  resalePrice?: number;
+  resaleUrl?: string;
+}
+
+export interface CanvasPlacement {
+  itemId: string;
+  x: number; // % 0..100
+  y: number; // % 0..100
+  scale: number; // 0.5..1.8
+  z: number;
 }
 
 export interface Outfit {
@@ -65,6 +93,10 @@ export interface Outfit {
   wearCount: number;
   createdAt: string;
   source: "ai" | "manual";
+  canvas?: {
+    backdrop: "paper" | "stone" | "obsidian" | "volt";
+    placements: CanvasPlacement[];
+  };
 }
 
 export interface WearLog {
@@ -75,6 +107,60 @@ export interface WearLog {
   itemIds: string[];
   weatherTemp?: number;
   note?: string;
+  selfieUrl?: string;
+  rating?: "up" | "down";
+}
+
+export interface PlannedLook {
+  id: string;
+  date: string; // YYYY-MM-DD
+  event: string;
+  outfitName: string;
+  itemIds: string[];
+  outfitId?: string | null;
+  note?: string;
+}
+
+export interface PackingItem {
+  itemId: string;
+  packed: boolean;
+}
+
+export interface PackingList {
+  id: string;
+  name: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  tempC: number;
+  isRainy: boolean;
+  vibe: Vibe;
+  items: PackingItem[];
+  createdAt: string;
+}
+
+export interface WishlistItem {
+  id: string;
+  name: string;
+  imageUrl: string;
+  category: Category;
+  primaryColor: string;
+  colorHex: string;
+  brand: string;
+  price: number;
+  sourceUrl?: string;
+  compatibilityScore: number;
+  matchingItemIds: string[];
+  notes: string;
+  createdAt: string;
+}
+
+export interface StyleFeedback {
+  id: string;
+  itemIds: string[];
+  sentiment: "up" | "down";
+  tag?: string; // e.g., "Too cold", "Compliments", "Loved fit"
+  createdAt: string;
 }
 
 export interface UserProfile {
@@ -83,6 +169,12 @@ export interface UserProfile {
   currency: "INR" | "USD" | "EUR" | "GBP";
   tempUnit: "C" | "F";
   preferredVibes: Vibe[];
+  theme?: "light" | "dark";
+  colorSeason?: ColorSeason;
+  silhouette?: SilhouetteFit;
+  heightCm?: number;
+  autoLaundryPrompt?: boolean;
+  customCollections?: string[];
 }
 
 export interface WeatherData {
@@ -107,6 +199,23 @@ export interface SuggestedOutfit {
   score: number;
   engine: "ai" | "smart-local";
 }
+
+export const DEFAULT_LAUNDRY_LIMIT: Record<Category, number> = {
+  top: 1,
+  bottom: 4,
+  outerwear: 8,
+  dress: 2,
+  shoes: 99,
+  accessory: 99,
+};
+
+export const DEFAULT_COLLECTIONS = [
+  "Core Capsule",
+  "College / Work",
+  "Weekend",
+  "Evening",
+  "Travel",
+];
 
 export const CATEGORIES: { value: Category; label: string; short: string }[] = [
   { value: "top", label: "Tops", short: "Tops" },
@@ -167,3 +276,18 @@ export const STATUS_META: Record<
     ink: "#7f2929",
   },
 };
+
+export const COLOR_SEASONS: ColorSeason[] = [
+  "Neutral / All",
+  "Warm Autumn",
+  "Warm Spring",
+  "Cool Winter",
+  "Cool Summer",
+];
+
+export const SILHOUETTES: { value: SilhouetteFit; label: string }[] = [
+  { value: "oversized", label: "Oversized" },
+  { value: "relaxed", label: "Relaxed" },
+  { value: "tailored", label: "Tailored" },
+  { value: "cropped", label: "Boxy / Cropped" },
+];

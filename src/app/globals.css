@@ -21,6 +21,27 @@
   --rose-ink: #7f2929;
 }
 
+html[data-theme="dark"] {
+  --bg-canvas: #0e0e0d;
+  --bg-surface: #171716;
+  --bg-studio: #20201e;
+  --bg-stone: #272724;
+  --ink: #f4f2ee;
+  --ink-muted: #aba59b;
+  --ink-subtle: #7e786f;
+  --line: rgba(244, 242, 238, 0.09);
+  --line-strong: rgba(244, 242, 238, 0.18);
+  --volt: #d7f25a;
+  --volt-ink: #111110;
+  --cobalt: #5c76ff;
+  --sage: #1c2e22;
+  --sage-ink: #8de0a8;
+  --amber: #2e2414;
+  --amber-ink: #f3c677;
+  --rose: #2f1a1a;
+  --rose-ink: #f19b9b;
+}
+
 @theme inline {
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-surface);
@@ -49,6 +70,7 @@ body {
   font-family: var(--font-sans);
   overflow-x: hidden;
   scroll-behavior: smooth;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 /* Subtle editorial paper grain */
@@ -58,12 +80,16 @@ body::before {
   inset: 0;
   pointer-events: none;
   z-index: 60;
-  opacity: 0.028;
+  opacity: 0.025;
   background-image: radial-gradient(rgba(17, 17, 16, 0.7) 0.5px, transparent 0.5px);
   background-size: 4px 4px;
 }
 
-/* Hide scrollbars cleanly for horizontal pills & carousels */
+html[data-theme="dark"] body::before {
+  opacity: 0.04;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 0.5px, transparent 0.5px);
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -72,7 +98,6 @@ body::before {
   scrollbar-width: none;
 }
 
-/* Minimal scrollbar for desktop */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -81,11 +106,10 @@ body::before {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(17, 17, 16, 0.14);
+  background: rgba(128, 124, 118, 0.25);
   border-radius: 999px;
 }
 
-/* Shimmer for AI scan loading states */
 @keyframes shimmerSlide {
   0% {
     transform: translateX(-100%);
@@ -124,9 +148,4 @@ body::before {
 
 .animate-scan-laser {
   animation: scanLaser 2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
-
-/* Seamless image blend on studio cards */
-.garment-blend {
-  mix-blend-mode: multiply;
 }
